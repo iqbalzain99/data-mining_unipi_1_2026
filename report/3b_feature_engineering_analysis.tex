@@ -1,0 +1,351 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\geometry{margin=2.3cm}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.4em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Data Mining: Fundamental}
+\fancyhead[R]{\small Scenario 3B --- History Aggregation}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\feat}[1]{\texttt{#1}}
+
+\begin{document}
+
+\title{\textbf{Scenario 3B Feature Engineering}\\[2pt]
+\large Aggregation Alternatives for the History Percentages}
+\author{Analysis prepared for the DM1 project team\\[2pt]
+\small Companion to \feat{project/2\_Clustering\_Analysis.ipynb}}
+\date{10 November 2026}
+\maketitle
+
+\begin{abstract}
+\noindent
+Scenario 3B aggregates the three history percentages into a single
+\feat{adverse\_history\_index} $=$ \feat{pct\_isCab} $+$ \feat{pct\_salvage} $+$ \feat{pct\_theft\_title}.
+Summing different percentages can erase their meaning: a taxi/fleet seller, a salvage-title seller and a theft-title seller all contribute to the same index.
+This report compares eight representations of the history block under the same pipeline (\feat{log1p} $+$ MinMax $[0,1]$) with K-Means, Ward hierarchical clustering, DBSCAN and HDBSCAN, and adds external validation against \feat{franchise\_status} and \feat{new\_used\_profile}.
+The main findings are: (i) the three percentages are dominated by \feat{pct\_isCab} (mean $0.157$, $87.1\%$ non-zero), while salvage ($0.010$) and theft ($0.004$) are rare; (ii) \emph{mean} is best for K-Means/HDBSCAN and external alignment but breaks Ward/DBSCAN; (iii) \emph{sum $+$ continuous salvage/theft} gives the best balance, improving all four internal metrics over the baseline and slightly improving external alignment; (iv) binary flags give the highest silhouette but collapse external alignment; (v) the all-percentages variant preserves semantics but does not improve the metrics; (vi) PCA-2 and no-history alternatives are not better. The recommended feature space is \textbf{sum $+$ continuous salvage/theft} ($d=9$), with the three percentages reported separately in the cluster profile. A redundancy check shows that the clean all-percentages version is slightly worse than sum $+$ cont, so the overlap acts as a weight rather than a free lunch.
+\end{abstract}
+
+\section{Context and question}
+
+The winning 3B feature space in \feat{2\_Clustering\_Analysis.ipynb} contains seven attributes:
+\begin{center}
+\small
+\feat{listings\_per\_day}, \feat{price\_median}, \feat{annual\_mileage}, \feat{pct\_is\_new},
+\feat{adverse\_history\_index}, \feat{horsepower\_median}, \feat{city\_fuel\_economy\_median}.
+\end{center}
+The engineered history index is
+\[
+\feat{adverse\_history\_index}
+= \feat{pct\_isCab} + \feat{pct\_salvage} + \feat{pct\_theft\_title}.
+\]
+The concern is semantic: the sum maps three different business events (commercial/taxi use, salvage branding, theft branding) onto one axis. A seller with $100\%$ taxi history and a seller with $100\%$ salvage history receive the same index value, even though their risk profiles are different. The question of this report is therefore:
+\begin{quote}
+Does the aggregation choice matter for the clustering, and which representation is the best compromise between internal cluster quality, external business alignment and interpretability?
+\end{quote}
+
+\section{Data and pipeline}
+
+\textbf{Data.} \feat{seller\_cleaned\_final.csv}, $N=13{,}843$ sellers $\times$ 29 columns. The three history percentages are bounded in $[0,1]$ and heavily zero-inflated.
+
+\textbf{Engineered features.}
+\begin{align*}
+\feat{listings\_per\_day} &= \feat{n\_listings} / \max(\feat{n\_listing\_days}, 1),\\
+\feat{annual\_mileage} &= \feat{mileage\_median} / (\feat{vehicle\_age\_median} + 1),\\
+\feat{adverse\_sum} &= \feat{pct\_isCab} + \feat{pct\_salvage} + \feat{pct\_theft\_title},\\
+\feat{adverse\_mean} &= \operatorname{mean}(\feat{pct\_isCab}, \feat{pct\_salvage}, \feat{pct\_theft\_title}).
+\end{align*}
+
+\textbf{Pre-processing.} Following the 3B reference, we apply \feat{log1p} to the skewed continuous features (\feat{listings\_per\_day}, \feat{price\_median}, \feat{annual\_mileage}, \feat{city\_fuel\_economy\_median}) and to the aggregate/percentage history columns that replace it; \feat{pct\_is\_new} stays on its original $[0,1]$ scale, as in 3B. All columns are then scaled with \textbf{MinMax} to $[0,1]$. The report's earlier scaling comparison found MinMax to outperform Z-score on this dataset, so MinMax is used throughout.
+
+\section{Alternatives compared}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l c X@{}}
+\toprule
+Variant & $d$ & History representation \\
+\midrule
+A. \textbf{sum} (baseline 3B) & 7 & \feat{adverse\_sum} only \\
+B. \textbf{mean} & 7 & \feat{adverse\_mean} only \\
+C. \textbf{allpct} & 9 & \feat{pct\_isCab}, \feat{pct\_salvage}, \feat{pct\_theft\_title} separately \\
+D. \textbf{sum $+$ cont} & 9 & \feat{adverse\_sum} $+$ \feat{pct\_salvage} $+$ \feat{pct\_theft\_title} \\
+E. \textbf{sum $+$ flags} & 9 & \feat{adverse\_sum} $+$ $\mathbb{1}[\feat{pct\_salvage}>0]$ $+$ $\mathbb{1}[\feat{pct\_theft\_title}>0]$ \\
+F. \textbf{cab $+$ flags} & 9 & \feat{pct\_isCab} $+$ the two binary flags \\
+G. \textbf{PCA-2 history} & 8 & two principal components of the three \feat{log1p} percentages \\
+H. \textbf{no history} & 6 & the six non-history 3B features; history only for profiling \\
+\bottomrule
+\end{tabularx}
+\caption{The eight history representations. Variants A--C are the ones in the comparison notebook; D--H are the additional alternatives analysed in this report.}
+\end{table}
+
+\section{Results}
+
+\subsection{K-Means}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Variant & $k=2$ & $k=3$ & $k=4$ & $k=5$ & $k=6$ \\
+\midrule
+A. sum (baseline) & 0.5782 & 0.4713 & 0.3991 & 0.3481 & 0.2655 \\
+B. mean           & \textbf{0.5875} & \textbf{0.4846} & \textbf{0.4256} & \textbf{0.3601} & \textbf{0.2710} \\
+C. allpct         & 0.5550 & 0.4415 & 0.3969 & 0.3194 & 0.2610 \\
+\bottomrule
+\end{tabular}
+\caption{K-Means silhouette by $k$. The mean representation is best at every $k$; allpct is slightly below the baseline. Cluster sizes are almost identical across the three variants, so they recover the same macro structure.}
+\end{table}
+
+At $k=4$ the baseline gives sizes $[6478, 3914, 2054, 1397]$ and $(\text{silhouette}, \text{DB}, \text{CH})=(0.3991, 1.022, 16{,}571.5)$; the mean gives $[6859, 3915, 2068, 1001]$ and $(0.4256, 0.986, 17{,}391.6)$; allpct gives $[6601, 3912, 1993, 1337]$ and $(0.3969, 1.021, 13{,}708.8)$.
+
+\subsection{Ward hierarchical}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Variant & $k=2$ & $k=3$ & $k=4$ & $k=5$ \\
+\midrule
+A. sum (baseline) & \textbf{0.5789} & 0.4559 & \textbf{0.4422} & \textbf{0.3151} \\
+B. mean           & 0.5728 & \textbf{0.4659} & 0.2965 & 0.3132 \\
+C. allpct         & 0.5554 & 0.4419 & 0.4170 & 0.2792 \\
+\bottomrule
+\end{tabular}
+\caption{Ward silhouette by $k$. The ranking flips at $k=4$: the sum keeps the small adverse-history segment, while the mean merges it.}
+\end{table}
+
+The baseline's $k=4$ sizes are $[7115, 4004, 2234, 490]$ with silhouette $0.4422$; the mean gives $[4669, 3747, 2929, 2498]$ and $0.2965$; allpct gives $[7445, 3990, 1567, 841]$ and $0.4170$. The $490$-seller cluster isolated by the sum is the commercial/adverse-history segment; averaging compresses the contrast that Ward needs to isolate it.
+
+\subsection{Density-based clustering}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}l ccc ccc@{}}
+\toprule
+ & \multicolumn{3}{c}{HDBSCAN (mcs$=$100, ms$=$20)} & \multicolumn{3}{c}{DBSCAN ($\varepsilon=0.10$, ms$=$20)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Variant & clusters & noise & silhouette & clusters & noise & silhouette \\
+\midrule
+A. sum (baseline) & 3 & 28.6\% & 0.5209 & 3 & 16.4\% & \textbf{0.5500} \\
+B. mean           & 3 & 29.1\% & \textbf{0.5376} & 4 & 14.7\% & 0.4161 \\
+C. allpct         & 3 & 32.1\% & 0.5036 & 4 & 22.0\% & 0.4550 \\
+D. sum $+$ cont   & 3 & 28.6\% & 0.5258 & 3 & 19.1\% & 0.5573 \\
+E. sum $+$ flags  & 3 & 29.1\% & 0.4786 & 3 & 26.7\% & 0.6009 \\
+F. cab $+$ flags  & 3 & 29.1\% & 0.4665 & 4 & 28.4\% & 0.4276 \\
+G. PCA-2 history  & 3 & 29.1\% & 0.5260 & 3 & 17.7\% & 0.5601 \\
+H. no history     & 3 & 28.6\% & 0.5909 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\caption{Density-based results with the 3B reference parameters. The DBSCAN column is indicative only: the 9-feature variants have a different distance scale, so $\varepsilon=0.10$ is not re-tuned per variant. The no-history DBSCAN row is omitted because $\varepsilon=0.10$ produces no valid clusters at $d=6$.}
+\end{table}
+
+The density-based picture is the same trade-off as in the centroid/hierarchical cases: HDBSCAN prefers the mean, while DBSCAN prefers the sum and the sum $+$ cont variant. The mean's DBSCAN splits the small adverse cluster into two tiny groups ($19$ and $76$ points), which lowers the silhouette; the sum keeps a single coherent cab-heavy cluster ($75$ points).
+
+\subsection{External validation}
+
+Internal metrics only measure geometry. To check whether a variant produces business-meaningful segments, we compare the K-Means $k=4$ partitions with three held-out categorical attributes using NMI and ARI.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Variant & NMI(franchise) & NMI(new\_used) & ARI(new\_used) & NMI(rating) \\
+\midrule
+A. sum (baseline) & 0.491 & 0.583 & 0.568 & 0.010 \\
+B. mean           & \textbf{0.506} & \textbf{0.600} & \textbf{0.604} & 0.009 \\
+C. allpct         & 0.490 & 0.581 & 0.581 & 0.010 \\
+D. sum $+$ cont   & 0.500 & 0.593 & 0.588 & 0.009 \\
+E. sum $+$ flags  & 0.256 & 0.291 & 0.283 & 0.009 \\
+F. cab $+$ flags  & 0.256 & 0.292 & 0.283 & 0.009 \\
+G. PCA-2 history  & 0.481 & 0.561 & 0.479 & 0.010 \\
+H. no history     & 0.483 & 0.563 & 0.481 & 0.009 \\
+\bottomrule
+\end{tabular}
+\caption{External validation at K-Means $k=4$. The binary-flag variants achieve the highest internal silhouette but the \emph{lowest} external alignment: their clusters are geometrically tight but not aligned with the business labels.}
+\end{table}
+
+\subsection{Why the sum is dominated by \feat{pct\_isCab}}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Column & Mean & Median & Share $>0$ & Max \\
+\midrule
+\feat{pct\_isCab}        & 0.157 & 0.118 & 87.1\% & 1.000 \\
+\feat{pct\_salvage}      & 0.010 & 0.000 & 9.0\%  & 1.000 \\
+\feat{pct\_theft\_title} & 0.004 & 0.000 & 15.2\% & 0.757 \\
+\bottomrule
+\end{tabular}
+\caption{Distribution of the three history percentages. The sum is effectively a cab/fleet usage index with small salvage/theft contributions.}
+\end{table}
+
+The percentages are not equally informative. \feat{pct\_isCab} is non-zero for $87.1\%$ of sellers and has a mean of $0.157$; \feat{pct\_salvage} and \feat{pct\_theft\_title} are non-zero for $9.0\%$ and $15.2\%$ of sellers but have means of only $0.010$ and $0.004$. The sum is therefore dominated by cab usage. This explains why the allpct variant does not form separate salvage/theft clusters: there is very little separate signal to isolate.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}l ccccccc@{}}
+\toprule
+Variant / cluster & $n$ & cab & salvage & theft & adverse & price & mileage \\
+\midrule
+sum, adverse cluster (0)   & 1397 & 0.408 & 0.070 & 0.012 & 0.490 & 16{,}365 & 64{,}534 \\
+allpct, cab cluster (0)    & 1337 & 0.445 & 0.008 & 0.005 & 0.459 & 18{,}118 & 56{,}984 \\
+sum, big used cluster (2)  & 6478 & 0.098 & 0.005 & 0.004 & 0.107 & 15{,}953 & 90{,}447 \\
+allpct, big used cluster (3)& 6601 & 0.097 & 0.018 & 0.005 & 0.121 & 15{,}700 & 91{,}094 \\
+\bottomrule
+\end{tabular}
+\caption{Cluster means in original units (K-Means $k=4$). The sum's adverse cluster mixes cab and salvage ($0.408$ / $0.070$); the allpct cab cluster is purer ($0.445$ / $0.008$). The salvage-heavy sellers in allpct are absorbed into the big used cluster ($0.018$), not into a separate cluster.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}l ccccccc@{}}
+\toprule
+Variant / cluster & $n$ & cab & salvage & theft & pct\_is\_new & price \\
+\midrule
+sum, DBSCAN cluster 2      & 75  & 0.979 & 0.000 & 0.003 & 0.000 & 19{,}648 \\
+allpct, DBSCAN cluster 2   & 76  & 0.977 & 0.000 & 0.003 & 0.000 & 19{,}644 \\
+allpct, DBSCAN cluster 3   & 122 & 0.100 & 0.000 & 0.001 & 0.666 & 36{,}232 \\
+\bottomrule
+\end{tabular}
+\caption{The small DBSCAN clusters. The allpct variant's extra cluster is a new-car group, not a salvage/theft group; the cab-heavy cluster remains cab-heavy in both variants.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_1_3b_variants_comparison.png}
+\caption{K-Means silhouette by $k$ (left), Ward silhouette by $k$ (middle) and the $k=4$ comparison (right) for the three main variants.}
+\end{figure}
+
+\subsection{Redundancy check: is the sum $+$ cont variant double-counting?}
+
+The clean version of variant D is variant C. The 3B sum is
+\feat{pct\_isCab} $+$ \feat{pct\_salvage} $+$ \feat{pct\_theft\_title};
+removing salvage and theft from the sum leaves only \feat{pct\_isCab}, and keeping the two rare percentages separate gives exactly the all-percentages representation (C). Table~\ref{tab:redundancy} compares C with D and with two further non-redundant attempts: a single weighted sum \feat{pct\_isCab} $+$ 2\feat{pct\_salvage} $+$ 2\feat{pct\_theft\_title} (I, $d=7$) and a two-level grouping \feat{pct\_isCab} $+$ (\feat{pct\_salvage} $+$ \feat{pct\_theft\_title}) (J, $d=8$).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}l c cccc cc@{}}
+\toprule
+Variant & $d$ & K-Means $k{=}4$ & Ward $k{=}4$ & HDBSCAN & DBSCAN & NMI(fr.) & NMI(new) \\
+\midrule
+A. sum & 7 & 0.399 & 0.442 & 0.521 & 0.550 & 0.491 & 0.583 \\
+C. allpct (clean) & 9 & 0.397 & 0.417 & 0.504 & 0.455 & 0.490 & 0.581 \\
+D. sum $+$ cont (redundant) & 9 & 0.424 & 0.459 & 0.526 & 0.557 & 0.500 & 0.593 \\
+I. weighted sum ($w{=}2$) & 7 & 0.347 & 0.327 & 0.552 & 0.505 & 0.482 & 0.562 \\
+J. cab $+$ severe & 8 & 0.399 & 0.367 & 0.504 & 0.455 & 0.490 & 0.581 \\
+\bottomrule
+\end{tabular}
+\caption{Redundancy check. C is the clean version of D. D's overlap gives a small boost; a single weighted sum (I) does not reproduce it, so the separation of the rare columns matters as well as the weighting.}
+\label{tab:redundancy}
+\end{table}
+
+\textbf{Result.} C is slightly worse than D on every internal metric (K-Means $0.397$ vs $0.424$, Ward $0.417$ vs $0.459$, HDBSCAN $0.504$ vs $0.526$, DBSCAN $0.455$ vs $0.557$) and on external alignment ($0.490/0.581$ vs $0.500/0.593$). The overlap in D is therefore not statistically redundant: it is equivalent to giving salvage and theft weight $2$ in the distance. However, a single weighted sum (I) does not reproduce the gain ($0.347/0.327/0.552/0.505$), which means the separation of the rare columns contributes beyond the weighting. Grouping salvage and theft into one severe-title index (J) also does not help ($0.399/0.367/0.504/0.455$). In short, D's redundancy is a deliberate weighting of rare severe events, not a free lunch; the clean alternative is C, and the difference is small.
+
+\section{Interpretation}
+
+\begin{enumerate}[label=\textbf{F\arabic*.},leftmargin=2.2em]
+\item \textbf{The semantic concern is real but small in this dataset.} The sum genuinely collapses three different events into one axis, and the profile table shows it: the sum's adverse cluster mixes cab and salvage ($0.408$ / $0.070$), while the allpct cab cluster is purer ($0.445$ / $0.008$). However, because \feat{pct\_isCab} dominates the block and salvage/theft are rare, the amount of separate signal lost is limited. The allpct variant does not form salvage/theft clusters; the salvage-heavy sellers are absorbed into the big used cluster.
+
+\item \textbf{Mean is not a free win.} It is the best representation for K-Means (silhouette $0.426$ vs $0.399$ at $k=4$) and HDBSCAN ($0.538$ vs $0.521$), and it has the best external alignment (NMI$_{\text{new\_used}}=0.600$). But it compresses the history contrast enough to break Ward at $k=4$ ($0.297$ vs $0.442$) and to split the DBSCAN adverse cluster into two tiny groups ($0.416$ vs $0.550$). It is a good choice only if the downstream analysis is K-Means/HDBSCAN.
+
+\item \textbf{Binary flags are a trap.} The flag variants (E and F) achieve the highest internal silhouette (up to $0.601$ for DBSCAN, $0.543$ for K-Means) but the external alignment collapses to NMI $\approx 0.26$--$0.29$. The flags create geometrically tight clusters around rare binary events, but those clusters do not correspond to the franchise/new-used business labels. High silhouette alone would have selected the wrong representation.
+
+\item \textbf{Sum $+$ continuous salvage/theft is the best balance.} It improves over the baseline on all four internal metrics (K-Means $0.424$ vs $0.399$, Ward $0.459$ vs $0.442$, HDBSCAN $0.526$ vs $0.521$, DBSCAN $0.557$ vs $0.550$) and slightly improves external alignment (NMI$_{\text{franchise}}$ $0.500$ vs $0.491$, NMI$_{\text{new\_used}}$ $0.593$ vs $0.583$). It keeps the sum as the main adverse axis and adds the two rare components as detail. The overlap (salvage/theft appear both in the sum and as separate columns) intentionally up-weights the rare severe events; in a risk context this is a feature, not a bug.
+
+\item \textbf{All-percentages preserves semantics but does not pay off.} It is slightly below the sum for K-Means ($0.397$ vs $0.399$ at $k=4$), Ward ($0.417$ vs $0.442$) and HDBSCAN ($0.504$ vs $0.521$), and it raises DBSCAN noise ($22.0\%$ vs $16.4\%$). The extra two zero-inflated columns dilute the distance more than they add separation. Its advantage is transparency: the profile can show the three percentages separately.
+
+\item \textbf{No history is a viable minimal baseline.} Dropping the history block from the clustering (H) gives HDBSCAN $0.591$ (the highest HDBSCAN value) but lower K-Means ($0.410$) and Ward ($0.375$), and the DBSCAN comparison is not valid at the reference $\varepsilon$. It is the simplest option if the team wants to avoid the aggregation debate and use the percentages only for post-hoc profiling.
+
+\item \textbf{PCA-2 does not help.} The two principal components of the history block are worse than the sum for K-Means ($0.321$) and Ward ($0.306$), despite a similar HDBSCAN/DBSCAN result. The first PC is essentially cab usage, so PCA reproduces the sum's problem in a less interpretable form.
+\end{enumerate}
+
+\section{Recommendation}
+
+\begin{enumerate}[leftmargin=1.8em]
+\item \textbf{Primary: use \emph{sum $+$ continuous salvage/theft} ($d=9$).}
+\begin{center}
+\small
+\feat{listings\_per\_day}, \feat{price\_median}, \feat{annual\_mileage}, \feat{pct\_is\_new},
+\feat{adverse\_sum}, \feat{pct\_salvage}, \feat{pct\_theft\_title},
+\feat{horsepower\_median}, \feat{city\_fuel\_economy\_median}.
+\end{center}
+It is the only variant that improves both the internal metrics across all four algorithms and the external alignment over the baseline. Keep \feat{adverse\_sum} as the main axis and the two rare components as detail. The overlap is an intentional weight-2 emphasis on salvage/theft (Section~4.6); if the team requires no double-counting, use variant C and accept the small drop.
+
+\item \textbf{If no double-counting is acceptable: use \emph{allpct} (C).} It is the clean version of D; it is slightly below D on every metric (internal mean $0.443$ vs $0.492$, external $0.536$ vs $0.547$), but it avoids the overlap entirely and keeps the three percentages explicit.
+
+\item \textbf{Runner-up: \emph{mean} ($d=7$)} if the downstream analysis is restricted to K-Means/HDBSCAN and external alignment is the priority. Do not use it if Ward or DBSCAN is part of the comparison, because it changes those partitions substantially.
+
+\item \textbf{Do not use binary flags} for the clustering input, despite their high silhouette. Their external alignment collapses, which is the clearest warning in this study that internal metrics alone can be misleading.
+
+\item \textbf{Minimal alternative: no history in the clustering} ($d=6$), with the three percentages used only for cluster profiling. It is slightly weaker than the baseline but avoids the aggregation problem entirely.
+
+\item \textbf{Regardless of the chosen representation}, report the three percentages separately in the cluster-profile table (as in Table~6). This preserves the business interpretation without forcing the rare percentages into the distance.
+\end{enumerate}
+
+\section{Caveats}
+
+\begin{itemize}
+\item \textbf{DBSCAN $\varepsilon$ is not re-tuned per variant.} The reference $\varepsilon=0.10$ is calibrated on the 7-feature 3B space. The 9-feature variants have a different distance scale, so their DBSCAN results are indicative, not a strict apples-to-apples comparison. A re-tuned $\varepsilon$ per variant would be the next step if DBSCAN is central to the conclusion.
+\item \textbf{External labels are not the clustering target.} The NMI/ARI values are validation aids, not an objective. The differences between the top variants are small ($0.36$--$0.37$ on the external mean), so they should be read as directional rather than decisive.
+\item \textbf{The rating target is unrelated.} \feat{seller\_rating\_class} has NMI $\approx 0.01$ for every variant; the clusters do not predict the rating, and that is expected because the rating is a separate supervised target.
+\item \textbf{The sum $+$ cont variant double-counts salvage/theft.} They appear both inside \feat{adverse\_sum} and as separate columns. This is an intentional weighting of the rare severe events; Section~\ref{tab:redundancy} quantifies the effect. If the team prefers no double-counting, the allpct variant is the clean alternative, at the cost of slightly lower internal and external metrics.
+\item \textbf{This is a descriptive analysis.} The clusters are market segments, not causal effects; the recommendation is about representation, not about the substantive meaning of the segments.
+\end{itemize}
+
+\appendix
+
+\section{Feature definitions}
+
+\begin{align*}
+\feat{listings\_per\_day} &= \feat{n\_listings} / \max(\feat{n\_listing\_days}, 1),\\
+\feat{annual\_mileage} &= \feat{mileage\_median} / (\feat{vehicle\_age\_median} + 1),\\
+\feat{adverse\_sum} &= \feat{pct\_isCab} + \feat{pct\_salvage} + \feat{pct\_theft\_title},\\
+\feat{adverse\_mean} &= \tfrac{1}{3}(\feat{pct\_isCab} + \feat{pct\_salvage} + \feat{pct\_theft\_title}),\\
+\feat{has\_salvage} &= \mathbb{1}[\feat{pct\_salvage} > 0],\\
+\feat{has\_theft} &= \mathbb{1}[\feat{pct\_theft\_title} > 0].
+\end{align*}
+The PCA-2 history variant uses the first two principal components of the $z$-scored \feat{log1p} percentages, then MinMax-scales the components together with the six core features.
+
+\section{Reproduction}
+
+The three main variants (sum, mean, all-percentages) are implemented and executed in \feat{project/3\_feature\_engineering\_3b\_comparison.ipynb}. The additional variants D--H and the external-validation table were computed with the same data and pipeline; the exact code is a small extension of the notebook's feature-construction and evaluation cells. The figure is saved as \feat{report/figures/fig3\_1\_3b\_variants\_comparison.png}.
+
+\end{document}

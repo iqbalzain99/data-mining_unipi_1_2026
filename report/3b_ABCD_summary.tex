@@ -1,0 +1,143 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\geometry{margin=2.3cm}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.4em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Data Mining: Fundamental}
+\fancyhead[R]{\small Scenario 3B --- A/B/C/D comparison}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\feat}[1]{\texttt{#1}}
+
+\begin{document}
+
+\title{\textbf{Scenario 3B: Sum, Mean and Separate Percentages}\\[2pt]
+\large A Short Comparison of Variants A, B, C and D}
+\author{Prepared for the DM1 project team}
+\date{10 November 2026}
+\maketitle
+
+\begin{abstract}
+\noindent
+Scenario 3B turns three history percentages into one index:
+\feat{adverse\_history\_index} $=$ \feat{pct\_isCab} $+$ \feat{pct\_salvage} $+$ \feat{pct\_theft\_title}.
+Summing different percentages can hide which history type drives the risk. This note compares four representations: \textbf{A} (the sum), \textbf{B} (the mean), \textbf{C} (the three percentages separate, no redundancy) and \textbf{D} (the sum plus salvage/theft separate, redundant).
+\textbf{B is best for K-Means and HDBSCAN and on external alignment, but it collapses Ward and DBSCAN.} \textbf{D is the best overall balance}: it is best on Ward and DBSCAN and close to B on K-Means/HDBSCAN. \textbf{A is the best simple option} (7D, no redundancy). \textbf{C is the cleanest semantically but the weakest}. The four representations agree on the main market structure; the choice is a trade-off between simplicity, semantic transparency and a small metric gain.
+\end{abstract}
+
+\section{The question}
+
+The 3B history index is
+\[
+\feat{adverse\_history\_index}
+= \feat{pct\_isCab} + \feat{pct\_salvage} + \feat{pct\_theft\_title}.
+\]
+A taxi/fleet seller, a salvage-title seller and a theft-title seller all map to the same axis. Is that aggregation harmful for the clustering?
+
+We compare four representations, all under the same pipeline (\feat{log1p} on skewed continuous features $+$ MinMax $[0,1]$):
+\begin{center}
+\small
+\begin{tabular}{@{}l c l@{}}
+\toprule
+Variant & $d$ & History representation \\
+\midrule
+A. sum & 7 & the sum only \\
+B. mean & 7 & the mean of the three percentages \\
+C. allpct & 9 & \feat{pct\_isCab}, \feat{pct\_salvage}, \feat{pct\_theft\_title} separately \\
+D. sum $+$ cont & 9 & the sum $+$ \feat{pct\_salvage} $+$ \feat{pct\_theft\_title} \\
+\bottomrule
+\end{tabular}
+\end{center}
+C is the clean version of D: removing salvage/theft from the sum leaves \feat{pct\_isCab}, and keeping the two rare percentages separate gives the all-percentages representation. D keeps the sum \emph{and} the two columns, so salvage/theft receive weight $2$ in the distance. B keeps the same one-dimensional structure as A but averages instead of summing.
+
+\section{Setup}
+
+Data: \feat{seller\_cleaned\_final.csv}, $N=13{,}843$ sellers. The other six 3B features (\feat{listings\_per\_day}, \feat{price\_median}, \feat{annual\_mileage}, \feat{pct\_is\_new}, \feat{horsepower\_median}, \feat{city\_fuel\_economy\_median}) are identical in all four variants. We run K-Means, Ward hierarchical clustering, DBSCAN and HDBSCAN, and add external validation against \feat{franchise\_status} and \feat{new\_used\_profile} (NMI, higher is better). Internal metrics are silhouette (higher is better), Davies--Bouldin (lower) and Calinski--Harabasz (higher).
+
+\section{Results}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}l c cccc cc@{}}
+\toprule
+Variant & $d$ & K-Means $k{=}4$ & Ward $k{=}4$ & HDBSCAN & DBSCAN & NMI(fr.) & NMI(new) \\
+\midrule
+A. sum & 7 & 0.399 & 0.442 & 0.521 & 0.550 & 0.491 & 0.583 \\
+B. mean & 7 & \textbf{0.426} & 0.297 & \textbf{0.538} & 0.416 & \textbf{0.506} & \textbf{0.600} \\
+C. allpct (clean) & 9 & 0.397 & 0.417 & 0.504 & 0.455 & 0.490 & 0.581 \\
+D. sum $+$ cont (redundant) & 9 & 0.424 & \textbf{0.459} & 0.526 & \textbf{0.557} & 0.500 & 0.593 \\
+\bottomrule
+\end{tabular}
+\caption{Internal silhouette and external NMI at K-Means $k=4$. B wins K-Means, HDBSCAN and external alignment; D wins Ward and DBSCAN; A is the best simple option; C is the weakest internally.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_2_ABCD_summary.png}
+\caption{Left: silhouette at $k=4$ across algorithms. Right: external NMI at K-Means $k=4$.}
+\end{figure}
+
+\section{What the numbers mean}
+
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=2em]
+\item \textbf{D is the best overall balance.} It is best on Ward ($0.459$) and DBSCAN ($0.557$), second on K-Means ($0.424$ vs B's $0.426$) and HDBSCAN ($0.526$ vs B's $0.538$), and its external NMI is close to B ($0.500/0.593$ vs $0.506/0.600$). The gain over A is modest and comes from counting salvage/theft twice (a deliberate weight-$2$ emphasis on rare severe events).
+\item \textbf{B is a specialist.} The mean is the best single choice for K-Means ($0.426$) and HDBSCAN ($0.538$) and the best on external alignment ($0.506/0.600$). But it compresses the history contrast enough to break Ward ($0.297$ vs D's $0.459$) and DBSCAN ($0.416$ vs D's $0.557$). Use B only if the downstream analysis is K-Means/HDBSCAN.
+\item \textbf{A is the best simple option.} The plain sum (7D) is stronger than C on Ward ($0.442$ vs $0.417$), DBSCAN ($0.550$ vs $0.455$) and HDBSCAN ($0.521$ vs $0.504$), and essentially tied on K-Means ($0.399$ vs $0.397$). It needs no extra dimensions and is the easiest to defend.
+\item \textbf{C is the cleanest but the weakest.} Separating the three percentages avoids double-counting, but the two extra zero-inflated columns dilute the distance. C does not form separate salvage/theft clusters: the salvage-heavy sellers are absorbed into the big used cluster. It is reasonable only if semantic transparency in the distance is a hard requirement.
+\item \textbf{Why the differences are small.} \feat{pct\_isCab} dominates the history block: mean $0.157$, non-zero for $87.1\%$ of sellers. \feat{pct\_salvage} has mean $0.010$ ($9.0\%$ non-zero) and \feat{pct\_theft\_title} mean $0.004$ ($15.2\%$ non-zero, but tiny values). The history block is effectively a cab/fleet index; there is little separate salvage/theft signal to lose.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Column & Mean & Median & Share $>0$ \\
+\midrule
+\feat{pct\_isCab} & 0.157 & 0.118 & 87.1\% \\
+\feat{pct\_salvage} & 0.010 & 0.000 & 9.0\% \\
+\feat{pct\_theft\_title} & 0.004 & 0.000 & 15.2\% \\
+\bottomrule
+\end{tabular}
+\caption{The history percentages are dominated by cab usage; salvage and theft are rare and almost always zero.}
+\end{table}
+
+\section{Recommendation}
+
+\begin{itemize}
+\item \textbf{Best overall: D (\feat{sum} $+$ \feat{pct\_salvage} $+$ \feat{pct\_theft\_title}, 9D).} Use it if the team is comfortable documenting that salvage/theft are intentionally weighted twice.
+\item \textbf{If the downstream model is K-Means/HDBSCAN only: B (\feat{mean}, 7D).} It has the best K-Means/HDBSCAN silhouette and the best external alignment; do not use it if Ward or DBSCAN is part of the comparison.
+\item \textbf{Simplest / no redundancy: A (\feat{sum}, 7D).} It is stronger than C on most algorithms and is the easiest to defend. Report the three percentages separately in the cluster profile.
+\item \textbf{Cleanest semantics: C (allpct, 9D).} Use it only if the three percentages must enter the distance explicitly; accept the small drop.
+\item \textbf{In all cases}, show \feat{pct\_isCab}, \feat{pct\_salvage} and \feat{pct\_theft\_title} separately in the profile table, so the business interpretation is not hidden by the aggregation.
+\end{itemize}
+
+\section{Caveats}
+
+\begin{itemize}
+\item The DBSCAN column uses the 3B reference $\varepsilon=0.10$. The 9D variants have a different distance scale, so the DBSCAN comparison is indicative, not a strict apples-to-apples test.
+\item The external NMI differences are small (franchise $0.490$--$0.506$, new\_used $0.581$--$0.600$); treat them as directional, not decisive.
+\item B's Ward/DBSCAN collapse is a structural change, not sampling noise: the mean merges the small adverse segment that Ward and DBSCAN isolate under A and D.
+\item The analysis is descriptive: the clusters are market segments, not causal effects. \feat{seller\_rating\_class} is a separate supervised target and is not predicted by these clusters (NMI $\approx 0.01$ for all variants).
+\end{itemize}
+
+\end{document}
