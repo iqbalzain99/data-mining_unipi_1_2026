@@ -416,7 +416,14 @@ maximum-Silhouette solution.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.80\linewidth]{figures/fig2_2_kmeans_evaluation_and_monte_carlo.png}
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/docx/fig2_1a_kmeans_sse.png}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/docx/fig2_1b_kmeans_silhouette.png}
+  \end{minipage}
   \caption{K-Means SSE and Silhouette score.}
   \label{fig:kmeans}
 \end{figure}
@@ -437,7 +444,14 @@ salvage, and theft-title vehicles.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.90\linewidth]{figures/fig2_3_centroid_profiles_parallel_coordinates.png}
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/docx/fig2_2a_kmeans_parallel.png}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/docx/fig2_2b_kmeans_medians.png}
+  \end{minipage}
   \caption{K-Means cluster centers and real-unit cluster medians.}
   \label{fig:kmeans-centers}
 \end{figure}
@@ -462,7 +476,7 @@ $\text{MinPts} \in \{8,10,12,14,16,18,20,22,24,26,30\}$.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.80\linewidth]{figures/fig2_10b_dbscan_kdistance_plain.png}
+  \includegraphics[width=0.80\linewidth]{figures/docx/fig2_3_kdistance.png}
   \caption{Sorted $k$-distance curves used as a diagnostic. No knee threshold or
   $\varepsilon$ is imposed in this figure; the final $\varepsilon$ was selected
   separately through the grid search.}
@@ -545,7 +559,7 @@ K-Means partition, for the linkage comparison.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.90\linewidth]{figures/fig2_7_hierarchical_dendrograms_and_linkages.png}
+  \includegraphics[width=0.90\linewidth]{figures/docx/fig2_4_dendrograms.png}
   \caption{Dendrograms of the feature-selected dataset.}
   \label{fig:dendrograms}
 \end{figure}
