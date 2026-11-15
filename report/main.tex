@@ -357,9 +357,6 @@ Finally, we removed \texttt{year\_median} ($-0.98$ with \texttt{vehicle\_age\_me
 \end{minipage}
 \end{figure}
 
-\FloatBarrier
-
-%=====================================================================
 %=====================================================================
 \section{Clustering}
 \label{sec:clustering}
@@ -385,7 +382,7 @@ We applied K-Means to all 13,843 sellers using the seven selected features from
 the Min--Max scaled dataset (Section~\ref{sec:transformation}). We tested
 $k = 2$--$8$ with SSE and Silhouette on the full dataset.
 
-\begin{table}[H]
+\begin{table}[t]
   \centering
   \caption{K-Means results on the full and feature-selected datasets.}
   \label{tab:kmeans}
@@ -414,7 +411,7 @@ $k=5$ (666.9). The Silhouette score decreases from 0.578 at $k=2$ to 0.471,
 balanced cluster compactness, rather than treating $k=4$ as the
 maximum-Silhouette solution.
 
-\begin{figure}[H]
+\begin{figure}[t]
   \centering
   \begin{minipage}[t]{0.49\linewidth}
     \centering
@@ -442,7 +439,7 @@ general used-car vendors. Finally, C0 (1,397 sellers) has the highest
 dealers and reflecting inventories with a high proportion of former cab,
 salvage, and theft-title vehicles.
 
-\begin{figure}[H]
+\begin{figure}[t]
   \centering
   \begin{minipage}[t]{0.49\linewidth}
     \centering
@@ -465,6 +462,8 @@ apples-to-apples comparison. The 22 columns also contain substantial redundancy
 and zero-inflated values, and the feature selection we performed is already
 justified.
 
+\noindent
+\begin{minipage}[t]{0.55\linewidth}
 We initially experimented with the elbow method as a diagnostic approach
 (Figure~\ref{fig:kdistance}). The sorted $k$-distance curves show a gradual rise
 followed by a steep tail, suggesting a working region around
@@ -473,15 +472,15 @@ combination using the following validity criteria: at least 2 clusters, noise
 $\le 20\%$, and minimum cluster size $\ge 50$. The grid search used
 $\varepsilon \in \{0.090, 0.095, 0.100, 0.105, 0.110\}$ and
 $\text{MinPts} \in \{8,10,12,14,16,18,20,22,24,26,30\}$.
-
-\begin{figure}[H]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
   \centering
-  \includegraphics[width=0.80\linewidth]{figures/docx/fig2_3_kdistance.png}
-  \caption{Sorted $k$-distance curves used as a diagnostic. No knee threshold or
-  $\varepsilon$ is imposed in this figure; the final $\varepsilon$ was selected
-  separately through the grid search.}
+  \includegraphics[width=\linewidth]{figures/docx/fig2_3_kdistance.png}
+  \captionof{figure}{Sorted $k$-distance curves used as a diagnostic; no knee
+  threshold is imposed.}
   \label{fig:kdistance}
-\end{figure}
+\end{minipage}
+\par\medskip
 
 Of the 55 combinations, 11 satisfied the validity criteria; the four most
 relevant three-cluster solutions are shown in Table~\ref{tab:dbscan-grid}. The
@@ -492,7 +491,7 @@ three-cluster settings form a stable top group, while the valid four- and
 five-cluster solutions have substantially lower Silhouette and higher
 Davies--Bouldin scores.
 
-\begin{table}[H]
+\begin{table}[t]
   \centering
   \caption{Valid DBSCAN solutions from the elbow-guided grid.}
   \label{tab:dbscan-grid}
@@ -527,7 +526,7 @@ new-car-oriented inventory (Table~\ref{tab:dbscan-profile}). The valid four- and
 five-cluster solutions have substantially lower Silhouette and higher
 Davies--Bouldin scores, so they are not used as the primary segmentation.
 
-\begin{table}[H]
+\begin{table}[t]
   \centering
   \caption{Median profiles of the three selected DBSCAN clusters.}
   \label{tab:dbscan-profile}
@@ -557,7 +556,7 @@ minimum linkages with Euclidean distances on both the 22 features and the seven
 selected features (Section~\ref{sec:centroid}). We used $k=4$, the selected
 K-Means partition, for the linkage comparison.
 
-\begin{figure}[H]
+\begin{figure}[t]
   \centering
   \includegraphics[width=0.90\linewidth]{figures/docx/fig2_4_dendrograms.png}
   \caption{Dendrograms of the feature-selected dataset.}
@@ -579,7 +578,7 @@ of the chaining effect and outlier sensitivity: it produces one giant cluster
 and three isolated points, causing an artificially low DBI of 0.514, the highest
 SSE of 3,465.5, and the lowest CH of 3.6.
 
-\begin{table}[H]
+\begin{table}[t]
   \centering
   \caption{Hierarchical clustering on the feature-selected dataset ($k=4$).}
   \label{tab:hierarchical}
@@ -620,7 +619,7 @@ share of new vehicles from those offering older, higher-mileage vehicles at lowe
 prices, while also identifying a smaller group with a higher proportion of
 former cab vehicles.
 
-\begin{figure}[H]
+\begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig2_8_final_comparison_dbscan.png}
   \caption{Final comparison of clustering algorithms. DBSCAN is evaluated
@@ -628,6 +627,8 @@ former cab vehicles.
   sellers.}
   \label{fig:final-clustering}
 \end{figure}
+
+\FloatBarrier
 
 \section{Classification}
 \label{sec:classification}
