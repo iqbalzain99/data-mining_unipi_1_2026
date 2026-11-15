@@ -367,8 +367,16 @@ Finally, we removed \texttt{year\_median} ($-0.98$ with \texttt{vehicle\_age\_me
 
 During feature engineering, we added three new features to reduce dimensionality
 without losing the seller's core characteristics:
-\texttt{listings\_per\_day}, \texttt{annual\_mileage}, and
-\texttt{adverse\_history\_index}. The seven selected features are
+\begin{itemize}[leftmargin=*]
+  \item $\displaystyle \texttt{listings\_per\_day} =
+        \frac{\texttt{n\_listings}}{\max(\texttt{n\_listing\_days},\,1)}$
+  \item $\displaystyle \texttt{annual\_mileage} =
+        \frac{\texttt{mileage\_median}}{\texttt{vehicle\_age\_median}+1}$
+  \item $\displaystyle \texttt{adverse\_history\_index} =
+        \texttt{pct\_isCab}+\texttt{pct\_salvage}+\texttt{pct\_theft\_title}$
+\end{itemize}
+\begin{sloppypar}
+The seven selected features are
 \texttt{price\_median}, \texttt{pct\_is\_new}, \texttt{horsepower\_median},
 \texttt{city\_fuel\_economy\_median}, \texttt{listings\_per\_day},
 \texttt{annual\_mileage}, and \texttt{adverse\_history\_index}. The remaining
@@ -378,6 +386,7 @@ features were excluded because of high collinearity (for example,
 \texttt{price\_median}) and redundant body specifications (length, width, height,
 and legroom). The selected features capture \textbf{57.46\%} of the total
 variance of the 22 numerical features while using only one third of them.
+\end{sloppypar}
 
 \subsection{Centroid-based}
 \label{sec:centroid}
