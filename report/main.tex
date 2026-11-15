@@ -466,6 +466,8 @@ apples-to-apples comparison. The 22 columns also contain substantial redundancy
 and zero-inflated values, and the feature selection we performed is already
 justified.
 
+\noindent
+\begin{minipage}[t]{0.57\linewidth}
 We initially experimented with the elbow method as a diagnostic approach
 (Figure~\ref{fig:kdistance}). The sorted $k$-distance curves show a gradual rise
 followed by a steep tail, suggesting a working region around
@@ -474,13 +476,14 @@ combination using the following validity criteria: at least 2 clusters, noise
 $\le 20\%$, and minimum cluster size $\ge 50$. The grid search used
 $\varepsilon \in \{0.090, 0.095, 0.100, 0.105, 0.110\}$ and
 $\text{MinPts} \in \{8,10,12,14,16,18,20,22,24,26,30\}$.
-
-\begin{figure}[H]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.39\linewidth}
   \centering
-  \includegraphics[width=0.75\linewidth]{figures/docx/fig2_3_kdistance.png}
-  \caption{Sorted $k$-distance curves used as a diagnostic; no knee threshold is imposed.}
+  \includegraphics[width=\linewidth]{figures/docx/fig2_3_kdistance.png}
+  \captionof{figure}{Sorted $k$-distance curves used as a diagnostic.}
   \label{fig:kdistance}
-\end{figure}
+\end{minipage}
+\par
 
 Of the 55 combinations, 11 satisfied the validity criteria; the four most
 relevant three-cluster solutions are shown in Table~\ref{tab:dbscan-grid}. The
