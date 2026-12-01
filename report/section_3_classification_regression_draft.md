@@ -84,20 +84,20 @@ We predict **`price_median`** (same 70/30 split, $N_{\text{train}} = 9,690$, $N_
 
 **Table 3.3: Simple & Multiple Regression Comparison on `price_median` (Test $N = 4,153$)**
 
-| Regime & Model | Best Tuned Config | Log $R^2$ | Log MSE | $R^2_{\text{USD}}$ | RMSE (`USD`) | MAE (`USD`) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| *Simple OLS (Raw USD)* | `mileage_median` | — | — | 0.4856 | \$10,026.7 | \$5,924.4 |
-| *Simple OLS (`log1p`)* | `mileage_median` | **0.7409** | 0.0987 | **0.4918** | **\$9,965.8** | **\$5,432.1** |
-| Multiple OLS (Raw USD) | OLS | — | — | 0.7288 | \$7,280.7 | \$4,834.5 |
-| Ridge $L_2$ (Raw USD) | `alpha=5.34` | — | — | 0.7285 | \$7,284.2 | \$4,834.3 |
-| Lasso $L_1$ (Raw USD) | `alpha=5`, `30/45` non-zero | — | — | 0.7285 | \$7,285.1 | \$4,828.3 |
-| Decision Tree (Raw USD) | `depth=10`, `min_leaf=5` | — | — | 0.8098 | \$6,097.7 | \$3,564.4 |
-| **KNN Regressor (Raw USD)** | `k=5`, `manhattan`, `dist` | — | — | **0.8534** | **\$5,353.4** | **\$3,424.3** |
-| Multiple OLS (`log1p`) | OLS (`log1p` X & y) | 0.8267 | 0.0660 | **0.7495** | \$6,996.6 | \$4,263.5 |
-| Ridge $L_2$ (`log1p`) | `alpha=1.87` | 0.8264 | 0.0661 | 0.7487 | \$7,008.7 | \$4,263.6 |
-| Lasso $L_1$ (`log1p`) | `alpha=0.0005`, `28/45` nz | 0.8231 | 0.0674 | 0.7431 | \$7,085.3 | \$4,284.9 |
-| **Decision Tree (`log1p`)** | `depth=10`, `min_leaf=10` | 0.8517 | 0.0565 | **0.8238** | \$5,867.9 | \$3,496.6 |
-| KNN Regressor (`log1p`) | `k=10`, `manhattan`, `dist` | **0.8604** | **0.0532** | 0.8331 | \$5,712.2 | \$3,457.8 |
+| Regime & Model | Best Tuned Config | Log $R^2$ | Log MSE | $R^2_{\text{USD}}$ | MSE ($\times 10^6\text{ USD}^2$) | RMSE (`USD`) | MAE (`USD`) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| *Simple OLS (Raw USD)* | `mileage_median` | — | — | 0.4856 | 100.54 | \$10,026.7 | \$5,924.4 |
+| *Simple OLS (`log1p`)* | `mileage_median` | **0.7409** | 0.0987 | **0.4918** | **99.32** | **\$9,965.8** | **\$5,432.1** |
+| Multiple OLS (Raw USD) | OLS | — | — | 0.7288 | 53.01 | \$7,280.7 | \$4,834.5 |
+| Ridge $L_2$ (Raw USD) | `alpha=5.34` | — | — | 0.7285 | 53.06 | \$7,284.2 | \$4,834.3 |
+| Lasso $L_1$ (Raw USD) | `alpha=5`, `30/45` non-zero | — | — | 0.7285 | 53.07 | \$7,285.1 | \$4,828.3 |
+| Decision Tree (Raw USD) | `depth=10`, `min_leaf=5` | — | — | 0.8098 | 37.18 | \$6,097.7 | \$3,564.4 |
+| **KNN Regressor (Raw USD)** | `k=5`, `manhattan`, `dist` | — | — | **0.8534** | **28.66** | **\$5,353.4** | **\$3,424.3** |
+| Multiple OLS (`log1p`) | OLS (`log1p` X & y) | 0.8267 | 0.0660 | **0.7495** | 48.95 | \$6,996.6 | \$4,263.5 |
+| Ridge $L_2$ (`log1p`) | `alpha=1.87` | 0.8264 | 0.0661 | 0.7487 | 49.12 | \$7,008.7 | \$4,263.6 |
+| Lasso $L_1$ (`log1p`) | `alpha=0.0005`, `28/45` nz | 0.8231 | 0.0674 | 0.7431 | 50.20 | \$7,085.3 | \$4,284.9 |
+| **Decision Tree (`log1p`)** | `depth=10`, `min_leaf=10` | 0.8517 | 0.0565 | **0.8238** | 34.43 | \$5,867.9 | \$3,496.6 |
+| KNN Regressor (`log1p`) | `k=10`, `manhattan`, `dist` | **0.8604** | **0.0532** | 0.8331 | 32.63 | \$5,712.2 | \$3,457.8 |
 
 *(Note: Simple Ridge and Simple Lasso closely matched Simple OLS within `±0.0007` $R^2_{\text{USD}}$.)*
 
