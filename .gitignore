@@ -221,3 +221,10 @@ __marimo__/
 
 .DS_Store
 */.DS_Store
+
+# Scratch / reference artefacts (not part of the report deliverable)
+project/reference_*_dummy.ipynb
+project/*_dummy.csv
+project/reg_split_result.npz
+project/figures_sample/
+project/TODO_*.md
