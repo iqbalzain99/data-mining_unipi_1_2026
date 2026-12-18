@@ -4,77 +4,78 @@ To fulfill the DM1 guidelines within our remaining page budget (~5–6 pages), t
 
 ## 3.1. Experimental Setup & Leakage-Free Preprocessing
 
-Using the cleaned seller dataset ($N = 13,843$, $29$ attributes, zero missing values) augmented with the three orthogonal domain ratios engineered in Section 2 (`listings_per_day`, `annual_mileage`, `adverse_history_index`), we select a non-collinear predictor pool of **12 numerical attributes** (`listings_per_day`, `price_median`, `savings_amount_median`, `daysonmarket_median`, `annual_mileage`, `owner_count_median`, `horsepower_median`, `city_fuel_economy_median`, `width_median`, `pct_is_new`, `adverse_history_index`, `listing_span_days`) alongside **6 categorical attributes** (`dominant_body_type`, `dominant_fuel_type`, `dominant_transmission`, `dominant_listing_color`, `franchise_status`, `new_used_profile`).
+Using the cleaned seller dataset ($N = 13,843$, $29$ attributes, zero missing values) augmented with the three orthogonal domain ratios engineered in Section 2 (`listings_per_day`, `annual_mileage`, `adverse_history_index`), we define a unified classification predictor pool of **14 numerical attributes** (`n_listings`, `n_listing_days`, `listings_per_day`, `price_median`, `savings_amount_median`, `daysonmarket_median`, `annual_mileage`, `owner_count_median`, `horsepower_median`, `city_fuel_economy_median`, `width_median`, `pct_is_new`, `adverse_history_index`, `listing_span_days`) alongside **6 categorical attributes** (`dominant_body_type`, `dominant_fuel_type`, `dominant_transmission`, `dominant_listing_color`, `franchise_status`, `new_used_profile`). Retaining `n_listings` and `n_listing_days` alongside `listings_per_day` preserves absolute dealership volume rather than discarding scale information.
 
-We apply a **70/30 Stratified Holdout split** (`Train = 9,690`, `Test = 4,153`, `random_state = 42`). All scaling (`StandardScaler`, `MinMaxScaler`), logarithmic transforms (`log1p`), one-hot/ordinal encoding, quartile discretization (`KBinsDiscretizer`), and 5-fold cross-validation searches (`StratifiedKFold(5)` / `KFold(5)`) are encapsulated inside `Pipeline` objects fitted strictly on the training set. On `seller_rating_class`, a Majority-Class `DummyClassifier` predicting `medium` yields `Accuracy = 0.5473`, `Macro-F1 = 0.2358`, and `Macro-AUC = 0.5000`, illustrating why **Macro-F1** and **Macro One-vs-Rest ROC-AUC** are essential alongside Accuracy.
+We apply a **70/30 Stratified Holdout split** (`Train = 9,690`, `Test = 4,153`, `random_state = 42`). All scaling (`StandardScaler`, `MinMaxScaler`), logarithmic transforms (`log1p`), one-hot/ordinal encoding (fitted strictly on `Train`), quartile discretization (`KBinsDiscretizer`), and 5-fold cross-validation searches (`StratifiedKFold(5)` / `KFold(5)`) are encapsulated inside `Pipeline` objects fitted strictly on the training set. On `seller_rating_class`, a Majority-Class `DummyClassifier` predicting `medium` yields `Accuracy = 0.5473`, `Macro-F1 = 0.2358`, and `Macro-AUC = 0.5000`, illustrating why **Macro-F1** and **Macro One-vs-Rest ROC-AUC** are essential alongside Accuracy.
 
 ---
 
 ## 3.2. K-Nearest Neighbors (`KNeighborsClassifier`)
 
-Comparing four representations via 5-fold stratified CV at $k = 25$, `All 22 Num + StandardScaler` achieves `CV Acc = 0.5480` (`Macro-F1 = 0.3266`), while among the non-collinear mixed sets, `Selected 12 Num (log1p) + OHE Cat + StandardScaler` (`CV Acc = 0.5441`, `Macro-F1 = 0.3154`) outperforms raw scaling (`0.5387`, `0.3073`) and `MinMaxScaler` (`0.5414`, `0.3064`). We therefore select `log1p + StandardScaler` on the mixed non-collinear set and tune `n_neighbors ∈ {15, 25, 35, 51, 71, 99}` (spanning up to $\sqrt{N_{\text{train}}} \approx 99$), `metric ∈ {euclidean, manhattan}`, and `weights ∈ {uniform, distance}`.
+Comparing four representations via 5-fold stratified CV at $k = 25$, `All 22 Num + StandardScaler` achieves `CV Acc = 0.5480` (`Macro-F1 = 0.3266`), whereas on the unified 14-numeric + 6-categorical set, `Sel 14 Num + OHE Cat (log1p + Std)` achieves **`CV Acc = 0.5527`** (**`Macro-F1 = 0.3464`**), outperforming raw scaling (`0.5474`, `0.3297`) and `log1p + MinMax` (`0.5453`, `0.3342`). We therefore select `log1p + StandardScaler` and tune `n_neighbors ∈ {15, 25, 35, 51, 71, 99}` (spanning up to $\sqrt{N_{\text{train}}} \approx 99$), `metric ∈ {euclidean, manhattan}`, and `weights ∈ {uniform, distance}`.
 
-As shown in **Figure 3.1a**, increasing $k$ toward $\sqrt{N_{\text{train}}} \approx 99$ improves raw accuracy up to `~0.551` simply by predicting the majority `medium` class, whereas **Macro-F1 drops monotonically** from `~0.386` at small $k$ down to `0.269` at $k = 99$. Optimizing CV Macro-F1 selects `n_neighbors = 15`, `metric = euclidean`, `weights = distance`, attaining on Test: `Accuracy = 0.5302`, `Macro-F1 = 0.3490`, `Weighted-F1 = 0.4602`, and `Macro-AUC = 0.5957`.
+As shown in **Figure 3.1a**, increasing $k$ toward $\sqrt{N_{\text{train}}} \approx 99$ improves raw accuracy slightly up to `~0.559` simply by predicting the majority `medium` class, whereas **Macro-F1 drops monotonically** from `~0.39` at small $k$ down to `0.303` at $k = 121$. Optimizing CV Macro-F1 selects `n_neighbors = 15`, `metric = euclidean`, `weights = distance`, attaining on Test: `Accuracy = 0.5442`, `Macro-F1 = 0.3869`, **`Weighted-F1 = 0.4895`**, and `Macro-AUC = 0.6153`.
 
 ![Figure 3.1: KNN Hyperparameter Sweep and Decision Tree Cost-Complexity Post-Pruning](figures/fig3_1_classification_tuning.png)
 
 ## 3.3. Naive Bayes (`GaussianNB` & `CategoricalNB`)
 
-1. **`GaussianNB`:** Because continuous inventory features are heavily skewed, applying `log1p + StandardScaler` lifts 5-fold CV `Macro-F1` from `0.3747` (raw) to `0.4082` (`var_smoothing = 1e-05` tuned over $10^{-9}\dots 10^0$). On Test, `GaussianNB` records `Accuracy = 0.4640`, `Macro-F1 = 0.3949`, and `Macro-AUC = 0.5915`.
-2. **`CategoricalNB`:** To incorporate categorical dealership attributes without Gaussian assumptions, we discretize the 12 numeric features using `KBinsDiscretizer` (`n_bins ∈ {3, 4, 5, 6}`, `strategy ∈ {quantile, kmeans}`) combined with ordinal-encoded categorical columns and Laplace smoothing (`alpha ∈ {0.1, 0.5, 1.0, 2.0, 5.0}`). Cross-validation selects `n_bins = 6`, `strategy = quantile`, `alpha = 0.1`, achieving the **highest Test `Macro-F1 = 0.3961`** (`Accuracy = 0.4474`, `Macro-AUC = 0.5886`) by balancing recall across `low` (`0.199`), `medium` (`0.487`), and `high` (`0.541`) ratings.
+1. **`GaussianNB`:** Fitted strictly on the **14 continuous numeric features** (excluding binary OHE dummies that violate Gaussian likelihoods), applying `log1p + StandardScaler` lifts 5-fold CV `Macro-F1` from `0.4051` (raw) to **`0.4253`** (`var_smoothing = 1.00e-09`). On Test, `GaussianNB` records `Accuracy = 0.4722`, **`Macro-F1 = 0.4117`**, `Weighted-F1 = 0.4696`, and `Macro-AUC = 0.6061`.
+2. **`CategoricalNB`:** To incorporate all 6 categorical dealership attributes alongside continuous metrics without Gaussian assumptions, we discretize the 14 numeric features via `KBinsDiscretizer` (`n_bins ∈ {3, 4, 5, 6}`, `strategy ∈ {quantile, kmeans}`) paired with Train-only `OrdinalEncoder` categories and Laplace smoothing (`alpha ∈ {0.1, 0.5, 1.0, 2.0, 5.0}`). Cross-validation selects `n_bins = 3`, `strategy = quantile`, `alpha = 1.0`, achieving `Accuracy = 0.4515`, `Macro-F1 = 0.4033`, `Macro-AUC = 0.5988` (`recall`: `0.209` `low`, `0.479` `medium`, `0.565` `high`).
 
 ## 3.4. Decision Trees: Overfitting, Pruning & Rule Interpretation
 
-An unconstrained default `DecisionTreeClassifier` memorizes the training split (`depth = 28`, `2,777` leaves, `Train Acc = 1.0000`) while degrading severely on unseen dealers (`Test Acc = 0.4450`), demonstrating textbook overfitting. We therefore compare **Pre-Pruning** (`GridSearchCV` over `criterion ∈ {gini, entropy}`, `max_depth ∈ {3,4,5,6,8,10,12}`, `min_samples_split ∈ {20,50,100}`, `min_samples_leaf ∈ {10,20,40,60}`) and **Cost-Complexity Post-Pruning (`ccp_alpha`)** (**Figure 3.1b**):
+An unconstrained default `DecisionTreeClassifier` memorizes the training split (`depth = 35`, `2,696` leaves, `Train Acc = 1.0000`) while degrading on unseen dealers (`Test Acc = 0.4269`, `Macro-F1 = 0.3637`), demonstrating textbook overfitting. We therefore compare **Pre-Pruning** (`GridSearchCV` over `criterion ∈ {gini, entropy}`, `max_depth ∈ {3,4,5,6,8,10,12}`, `min_samples_split ∈ {20,50,100}`, `min_samples_leaf ∈ {10,20,40,60}`) and **Cost-Complexity Post-Pruning (`ccp_alpha`)** (**Figure 3.1b**):
 
-* **Pre-Pruned Unbalanced (`gini`, `max_depth = 3`, `min_samples_split = 20`, `min_samples_leaf = 10`):** Compresses the tree to just `8` leaves, raising `Test Acc = 0.5427` (`Macro-AUC = 0.5948`), but ignores minority `low` ratings (`F1_low = 0.0000`).
-* **Pre-Pruned Balanced (`class_weight = "balanced"`, `gini`, `max_depth = 8`, `min_samples_leaf = 40`, `min_samples_split = 20`):** Outperforms post-pruning (`ccp_alpha = 0.00029`, `depth = 16`, `120` leaves, `Macro-F1 = 0.3859`), achieving **`Macro-F1 = 0.3884`**, the **highest `Macro-Recall = 0.4173`**, the **best `Macro-AUC = 0.5973`**, and the **strongest `F1_low = 0.2989`**.
+* **Pre-Pruned Unbalanced (`gini`, `max_depth = 4`, `min_samples_split = 20`, `min_samples_leaf = 10`):** Compresses the tree to `16` leaves and reaches the **highest raw `Test Acc = 0.5529`** (surpassing the `0.5473` majority baseline, `Macro-AUC = 0.6258`), but heavily neglects minority `low` ratings (`F1_low = 0.0319`).
+* **Balanced Pruning (`class_weight = "balanced"`):** Pre-pruning (`gini`, `max_depth = 6`, `min_samples_leaf = 20`, `56` leaves) reaches `Macro-F1 = 0.4172` and `Macro-AUC = 0.6301`; **CCP Post-Pruning (`ccp_alpha = 0.00066`, `depth = 7`, `29` leaves)** yields a more compact tree with the **highest overall Test `Macro-F1 = 0.4199`**, **highest `Macro-Recall = 0.4670`**, `Macro-AUC = 0.6295`, and **strongest `F1_low = 0.3385`**.
 
 ![Figure 3.3: Pruned Decision Tree Structure and Feature Importances](figures/fig3_3_decision_tree_insights.png)
 
-**Tree & Rule Insights (Figure 3.3):** The top three feature importances are **`listings_per_day` (`0.420`)**, **`price_median` (`0.142`)**, and **`listing_span_days` (`0.090`)**, followed by `daysonmarket_median` (`0.066`) and `annual_mileage` (`0.066`). Extracting the top 3 levels yields clear business rules:
-* `IF listings_per_day <= 1.16 AND listings_per_day <= 1.01 THEN high` (`0.56` balanced class weight): small-volume boutique dealers with slower, personalized sales disproportionately earn high customer ratings.
-* `IF listings_per_day > 2.07 AND price_median <= $27,784 AND listing_span_days > 383.5 THEN low` (`0.59` balanced class weight): high-turnover budget lots carrying long-lingering inventory show the highest risk of poor customer ratings.
+**Tree & Rule Insights (Figure 3.3):** Including `n_listings` reveals dealership inventory size as the single dominant split criterion: **`n_listings` (`0.604`)**, **`price_median` (`0.177`)**, **`savings_amount_median` (`0.045`)**, `pct_is_new` (`0.036`), and `adverse_history_index` (`0.036`). Extracting the top 3 levels yields crisp operational rules:
+* `IF n_listings <= 103.5 AND n_listings <= 15.5 AND price_median > $8,989 THEN high` (`0.64` balanced weight): boutique lots with fewer than 16 listings above the budget floor disproportionately earn high ratings.
+* `IF n_listings > 103.5 AND price_median <= $26,591.5 AND pct_is_new > 0.40 THEN low` (`0.60` balanced weight): high-volume dealerships focused on budget new/late-model stock exhibit the highest risk of poor customer ratings.
 
 ---
 
 ## 3.5. Classification Synthesis & Discussion (`seller_rating_class`)
 
-**Table 3.1: Performance Comparison on `seller_rating_class` (Test Set, $N = 4,153$)**
+**Table 3.1: Performance Comparison on `seller_rating_class` (Test Set, $N = 4,153$, Unified 14 Num + 6 Cat Pool)**
 
 | Model | Accuracy | Macro-P | Macro-R | Macro-F1 | Weighted-F1 | Macro-AUC | F1 (`low`) | F1 (`medium`) | F1 (`high`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Majority Dummy (`medium`) | **0.5473** | 0.1824 | 0.3333 | 0.2358 | 0.3872 | 0.5000 | 0.0000 | **0.7074** | 0.0000 |
-| KNN (Tuned, `k=15`, L2, dist) | 0.5302 | **0.4164** | 0.3703 | 0.3490 | **0.4602** | 0.5957 | 0.1207 | 0.6798 | 0.2466 |
-| GaussianNB (`log1p`, `1e-5`) | 0.4640 | 0.4080 | 0.4030 | 0.3949 | 0.4592 | 0.5915 | 0.2097 | 0.5711 | 0.4037 |
-| **CategoricalNB** (`6 bins`, `q`) | 0.4474 | 0.4095 | 0.4087 | **0.3961** | 0.4482 | 0.5886 | 0.2377 | 0.5364 | **0.4144** |
-| DT (Pre-Pruned Unbal., `d=3`) | 0.5427 | 0.3269 | 0.3613 | 0.3142 | 0.4450 | 0.5948 | 0.0000 | 0.6902 | 0.2524 |
-| **DT (Balanced + Pruned, `d=8`)** | 0.4026 | 0.4035 | **0.4173** | 0.3884 | 0.4137 | **0.5973** | **0.2989** | 0.4527 | 0.4136 |
+| Majority Dummy (`medium`) | 0.5473 | 0.1824 | 0.3333 | 0.2358 | 0.3872 | 0.5000 | 0.0000 | **0.7074** | 0.0000 |
+| KNN (Tuned, `k=15`, L2, dist) | 0.5442 | **0.4558** | 0.3981 | 0.3869 | **0.4895** | 0.6153 | 0.1371 | 0.6810 | 0.3425 |
+| GaussianNB (`log1p`, `1e-9`) | 0.4722 | 0.4219 | 0.4247 | 0.4117 | 0.4696 | 0.6061 | 0.2262 | 0.5649 | 0.4440 |
+| CategoricalNB (`3 bins`, `q`) | 0.4515 | 0.4176 | 0.4177 | 0.4033 | 0.4520 | 0.5988 | 0.2492 | 0.5327 | 0.4279 |
+| **DT (Pre-Pruned Unbal., `d=4`)** | **0.5529** | 0.4482 | 0.3814 | 0.3472 | 0.4702 | 0.6258 | 0.0319 | 0.6954 | 0.3142 |
+| **DT (Balanced + CCP, `d=7`)** | 0.4276 | 0.4424 | **0.4670** | **0.4199** | 0.4310 | **0.6295** | **0.3385** | 0.4361 | **0.4851** |
 
 ![Figure 3.2: Confusion Matrices and Multi-Class One-vs-Rest ROC Curves](figures/fig3_2_classification_cm_roc.png)
 
-As anticipated by the course guidelines, predicting `seller_rating_class` purely from vehicle inventory attributes is inherently noisy (`Macro-AUC ≈ 0.59–0.60`, `Accuracy` capped near `~54%`), because customer ratings depend heavily on unobserved human factors (staff service, financing transparency, post-sale support). Across **Figure 3.2**:
-* **Unbalanced DT & KNN** achieve the highest raw Accuracy (`0.5427` and `0.5302`) because they heavily favor the dominant `medium` class (`85.6%` recall for KNN, `F1_low = 0.000` for Unbalanced DT).
-* **`CategoricalNB`** delivers the best overall **`Macro-F1` (`0.3961`)**, while **Balanced Pruned Decision Tree** achieves the highest **`Macro-AUC` (`0.5973`)**, **`Macro-Recall` (`0.4173`)**, and minority **`low`-rating F1 (`0.2989`)**, making Balanced DT the preferred operational model when identifying poorly rated dealers matters alongside transparent decision rules.
+As anticipated by the course guidelines, predicting `seller_rating_class` purely from vehicle inventory attributes remains inherently noisy (`Macro-AUC ≈ 0.60–0.63`, `Accuracy` capped near `~55%`), because customer ratings depend heavily on unobserved human factors (staff service, financing transparency, post-sale support). Across **Figure 3.2**:
+* **Unbalanced DT (`0.5529`) & KNN (`0.5442`, `Weighted-F1 = 0.4895`)** achieve the top overall Accuracy because they predict the dominant `medium` class reliably (`82.9%` recall for KNN), though at the cost of low recall on `low` ratings.
+* **`GaussianNB`** (`Macro-F1 = 0.4117`) outperforms `CategoricalNB` (`0.4033`) by preserving continuous `log1p` resolution on dealership scale without color/category dilution.
+* **Balanced CCP-Pruned Decision Tree** wins on **`Macro-F1` (`0.4199`)**, **`Macro-Recall` (`0.4670`)**, **`Macro-AUC` (`0.6295`)**, and minority **`low` (`0.3385`) / `high` (`0.4851`)** F1 scores, while extracting transparent `29`-leaf decision rules—making it the best overall classifier on this dataset.
 
 ---
 
 ## 3.6. Secondary Classification Target (`franchise_status`)
 
-To confirm that our features possess strong discriminative signal outside noisy consumer ratings, we classify binary `franchise_status` (`50.6% franchise`, `49.4% independent`), excluding `franchise_status`, `new_used_profile`, and `seller_rating_class` from predictors (**Table 3.2**, **Figure 3.4**).
+To confirm that our unified 14-numeric + categorical features possess strong discriminative signal outside noisy consumer ratings, we classify binary `franchise_status` (`50.6% franchise`, `49.4% independent`), excluding `franchise_status`, `new_used_profile`, and `seller_rating_class` from predictors (**Table 3.2**, **Figure 3.4**).
 
 **Table 3.2: Classification Performance on Secondary Target `franchise_status` (Test $N = 4,153$)**
 
 | Model | Tuned Parameters | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Decision Tree** | `gini`, `max_depth=10`, `min_leaf=20` | **0.9514** | 0.9554 | **0.9481** | **0.9517** | 0.9887 |
-| **KNN** | `k=15`, `manhattan`, `distance` | **0.9514** | 0.9788 | 0.9238 | 0.9505 | **0.9896** |
-| GaussianNB | `log1p` + `StandardScaler` | 0.9465 | **0.9870** | 0.9062 | 0.9449 | 0.9850 |
-| CategoricalNB | `5 quantile bins`, `alpha=1.0` | 0.9254 | 0.9633 | 0.8862 | 0.9231 | 0.9842 |
+| **Decision Tree** | `gini`, `max_depth=10`, `min_leaf=20` | **0.9526** | 0.9626 | **0.9429** | **0.9526** | 0.9896 |
+| **KNN** | `k=25`, `manhattan`, `distance` | 0.9506 | 0.9773 | 0.9238 | 0.9498 | **0.9904** |
+| GaussianNB | `log1p` + `StandardScaler` | 0.9437 | **0.9819** | 0.9052 | 0.9420 | 0.9843 |
+| CategoricalNB | `5 quantile bins`, `alpha=1.0` | 0.9203 | 0.9451 | 0.8943 | 0.9190 | 0.9815 |
 
 ![Figure 3.4: Binary ROC and Cumulative Gains Curves for franchise_status](figures/fig3_4_franchise_binary_roc_gain.png)
 
-All four models exceed **`0.984` ROC-AUC** and hug the ideal Oracle Cumulative Gains curve (**Figure 3.4b**). The Decision Tree (`F1 = 0.9517`) isolates `pct_is_new` (`0.908` importance) as the decisive boundary separating franchise dealerships from independent lots—proving that the ceiling on `seller_rating_class` is data-intrinsic rather than methodological.
+All four models surpass **`0.981` ROC-AUC** (`0.9904` for KNN, `0.9896` for DT) and hug the ideal Oracle Cumulative Gains curve (**Figure 3.4b**). The Decision Tree (`F1 = 0.9526`) isolates `pct_is_new` (`0.908` importance) as the decisive boundary separating franchise dealerships from independent lots—confirming that the performance ceiling on `seller_rating_class` is data-intrinsic rather than methodological.
 
 ---
 
