@@ -2,4 +2,4 @@ model,accuracy,macro_f1,weighted_f1,macro_auc_ovr
 categorical_b3,0.4654,0.4184,0.4678,0.5928
 GaussianNB_best,0.47,0.4149,0.4705,0.594
 GaussianNB,0.5006,0.366,0.4624,0.596
-baseline_mayoritas,0.5473,0.2358,0.3872,0.5
+baseline_majority,0.5473,0.2358,0.3872,0.5
