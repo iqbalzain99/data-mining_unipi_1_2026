@@ -80,45 +80,47 @@ All four models exceed **`0.984` ROC-AUC** and hug the ideal Oracle Cumulative G
 
 ## 3.7. Regression Analysis (`price_median`): Raw USD vs. `log1p(price_median)`
 
-We predict **`price_median`** (same 70/30 split, $N_{\text{train}} = 9,690$, $N_{\text{test}} = 4,153$) first with **Simple Linear Regression** using `mileage_median` ($r_s = -0.823, r_p = -0.683$), and then with **Multiple Regression** across 11 numerical + 6 one-hot categorical predictors ($45$ columns) using linear (`OLS`, `Ridge`, `Lasso`) and two non-linear course models (`DecisionTreeRegressor`, `KNeighborsRegressor`). Models trained on `log1p(price_median)` are evaluated on both log-scale and **back-transformed real USD (`expm1`)** for an exact apples-to-apples comparison (**Table 3.3**, **Figure 3.5**).
+We predict **`price_median`** (same `70/30` split, $N_{\text{train}} = 9,690$, $N_{\text{test}} = 4,153$) with task-appropriate, leakage-free feature selection:
+1. **Univariate / Simple Regression (`mileage_median -> price_median`):** All $21$ raw numerical features are screened on **Train only** without any inter-predictor collinearity filter (since single-variable models have no collinearity). **`mileage_median`** ranks #1 by both correlation and 10-fold CV ($r_p = -0.6780$, $r_s = -0.8241$, $\text{CV } R^2 = 0.4644$), ahead of `vehicle_age_median` ($\text{CV } R^2 = 0.3176$), `horsepower_median` ($0.3084$), `pct_is_new` ($0.3057$), `owner_count_median` ($0.2658$), and `width_median` ($0.2260$). Fitting unclipped raw OLS yields $\widehat{\text{price}} = 32{,}911.20 - 0.1899 \times \text{mileage\_median}$, producing **48 negative predictions** (down to `-$8,761.32`) for `mileage_median > 173,297` miles—motivating our parallel `log1p(price_median)` model.
+2. **Multiple & Non-Linear Regression (`14` clean attributes $\to$ `21` encoded columns):** Combining **12 non-redundant numeric predictors** (retaining `mileage_median` directly instead of Clustering's `annual_mileage`, while removing Section 1 $|r| > 0.80$ redundancies such as `n_listings`, `vehicle_age_median`, and `fuel_tank_volume_median`) with **2 core categorical attributes** (`franchise_status`, `dominant_body_type` — excluding near-constant fuel/transmission, redundant `new_used_profile`, and 15-color noise), we evaluate linear (`OLS`, `Ridge`, `Lasso`) and two non-linear course models (`DecisionTreeRegressor`, `KNeighborsRegressor`). Models trained on `log1p(price_median)` are evaluated on both log-scale and **back-transformed real USD (`expm1`)** (**Table 3.3**, **Figure 3.5**).
 
-**Table 3.3: Simple & Multiple Regression Comparison on `price_median` (Test $N = 4,153$)**
+**Table 3.3: Simple & Multiple Regression Comparison on `price_median` (Test $N = 4,153$, Unclipped USD)**
 
-| Regime & Model | Best Tuned Config | Log $R^2$ | Log MSE | $R^2_{\text{USD}}$ | MSE ($\times 10^6\text{ USD}^2$) | RMSE (`USD`) | MAE (`USD`) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| *Simple OLS (Raw USD)* | `mileage_median` | — | — | 0.4856 | 100.54 | \$10,026.7 | \$5,924.4 |
-| *Simple OLS (`log1p`)* | `mileage_median` | **0.7409** | 0.0987 | **0.4918** | **99.32** | **\$9,965.8** | **\$5,432.1** |
-| Multiple OLS (Raw USD) | OLS | — | — | 0.7288 | 53.01 | \$7,280.7 | \$4,834.5 |
-| Ridge $L_2$ (Raw USD) | `alpha=5.34` | — | — | 0.7285 | 53.06 | \$7,284.2 | \$4,834.3 |
-| Lasso $L_1$ (Raw USD) | `alpha=5`, `30/45` non-zero | — | — | 0.7285 | 53.07 | \$7,285.1 | \$4,828.3 |
-| Decision Tree (Raw USD) | `depth=10`, `min_leaf=5` | — | — | 0.8098 | 37.18 | \$6,097.7 | \$3,564.4 |
-| **KNN Regressor (Raw USD)** | `k=5`, `manhattan`, `dist` | — | — | **0.8534** | **28.66** | **\$5,353.4** | **\$3,424.3** |
-| Multiple OLS (`log1p`) | OLS (`log1p` X & y) | 0.8267 | 0.0660 | **0.7495** | 48.95 | \$6,996.6 | \$4,263.5 |
-| Ridge $L_2$ (`log1p`) | `alpha=1.87` | 0.8264 | 0.0661 | 0.7487 | 49.12 | \$7,008.7 | \$4,263.6 |
-| Lasso $L_1$ (`log1p`) | `alpha=0.0005`, `28/45` nz | 0.8231 | 0.0674 | 0.7431 | 50.20 | \$7,085.3 | \$4,284.9 |
-| **Decision Tree (`log1p`)** | `depth=10`, `min_leaf=10` | 0.8517 | 0.0565 | **0.8238** | 34.43 | \$5,867.9 | \$3,496.6 |
-| KNN Regressor (`log1p`) | `k=10`, `manhattan`, `dist` | **0.8604** | **0.0532** | 0.8331 | 32.63 | \$5,712.2 | \$3,457.8 |
+| Regime & Model | Best Tuned Config | Log $R^2$ | Log MSE | $R^2_{\text{USD}}$ | MSE ($\times 10^6\text{ USD}^2$) | RMSE (`USD`) | MAE (`USD`) | Neg. Preds |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *Simple OLS (Raw USD)* | `mileage_median` | — | — | 0.4827 | 101.10 | \$10,054.8 | \$5,951.9 | 48 |
+| *Simple OLS (`log1p`)* | `mileage_median` | **0.7409** | **0.0987** | **0.4918** | **99.32** | **\$9,965.8** | **\$5,432.1** | **0** |
+| Multiple OLS (Raw USD) | OLS (`d=21`) | — | — | **0.7562** | 47.65 | \$6,903.2 | \$4,445.4 | 65 |
+| Ridge $L_2$ (Raw USD) | `alpha=0.658` | — | — | 0.7564 | 47.62 | \$6,900.4 | \$4,445.4 | 64 |
+| Lasso $L_1$ (Raw USD) | `alpha=1`, `21/21` nz | — | — | **0.7565** | **47.60** | **\$6,899.0** | \$4,445.5 | 64 |
+| Decision Tree (Raw USD) | `depth=8`, `min_leaf=5` | — | — | 0.8595 | 27.45 | \$5,239.7 | \$2,971.2 | **0** |
+| **KNN Regressor (Raw USD)** | `k=5`, `manhattan`, `dist` | — | — | **0.8822** | **23.02** | **\$4,797.6** | **\$2,797.6** | **0** |
+| Multiple OLS (`log1p`) | OLS (`log1p` X & y, `d=21`) | 0.8249 | 0.0667 | 0.7467 | 49.51 | \$7,036.3 | **\$4,242.8** | **0** |
+| Ridge $L_2$ (`log1p`) | `alpha=0.0811` | 0.8249 | 0.0667 | 0.7466 | 49.52 | \$7,036.9 | \$4,242.9 | **0** |
+| Lasso $L_1$ (`log1p`) | `alpha=0.0005`, `18/21` nz | 0.8220 | 0.0678 | 0.7433 | 50.17 | \$7,083.4 | \$4,251.2 | **0** |
+| **Decision Tree (`log1p`)** | `depth=10`, `min_leaf=20` | **0.9117** | **0.0336** | **0.8765** | **24.14** | **\$4,912.9** | **\$2,807.1** | **0** |
+| KNN Regressor (`log1p`) | `k=12`, `manhattan`, `dist` | 0.8806 | 0.0455 | 0.8455 | 30.20 | \$5,495.4 | \$3,015.4 | **0** |
 
-*(Note: Simple Ridge and Simple Lasso closely matched Simple OLS within `±0.0007` $R^2_{\text{USD}}$.)*
+*(Note: Simple Ridge and Simple Lasso matched Simple OLS to within `0.0001` $R^2_{\text{USD}}$ on Raw USD and `0.0007` on `log1p`.)*
 
 ![Figure 3.5: Simple Linear vs. Exponential Fit, Best Model Predictions, and Raw vs. log1p Benchmark](figures/fig3_5_regression_analysis.png)
 
 **Key Findings & Target-Scale Recommendation:**
-1. **Non-Linear Models Dominate Linear Baselines:** Vehicle depreciation against mileage follows an exponential decay (**Figure 3.5a**), limiting Raw Simple OLS to `R²_USD = 0.4856` and Multiple OLS to `0.7288`. Adding non-linear estimators boosts $R^2_{\text{USD}}$ by `+0.08–0.12` (`Decision Tree = 0.8238`, **`KNN Regressor = 0.8534`**, `RMSE = $5,353`, **Figure 3.5b**). Because `num_selected` already removed collinear features, `Ridge` matches `OLS` while `Lasso` prunes `15–17` noisy one-hot dummies (`28–30/45` active) with minimal loss.
-2. **Recommendation — `log1p(price_median)` vs. Raw USD:** Training on **`log1p(price_median)` is superior for 5 of 6 model families** (`Simple OLS`, `Multiple OLS`, `Ridge`, `Lasso`, and `Decision Tree`), raising real-dollar $R^2_{\text{USD}}$ (`0.7288 → 0.7495` for OLS, `0.8098 → 0.8238` for Decision Tree) and cutting `MAE` by up to `$571` because log transformation linearizes exponential depreciation and stabilizes right-skewed luxury prices. Conversely, if **minimizing raw dollar RMSE on high-price dealers** is the sole objective via **KNN**, **Raw USD (`R²_USD = 0.8534`)** outperforms `log1p` KNN (`0.8331`), because distance-weighted averaging directly in dollars avoids Jensen's inequality back-transformation bias on upper-tail vehicles.
+1. **Clean Regression Feature Selection Pays Off:** Retaining `mileage_median` directly while removing high-dimensional one-hot noise (`dominant_listing_color`) lifts Multiple OLS Raw $R^2_{\text{USD}}$ from `0.7288 -> 0.7562` and pushes **KNN Regressor [Raw USD]** to **`R²_USD = 0.8822`** (`RMSE = $4,797.6`, `MAE = $2,797.6`, **Figure 3.5b**)—improving over the 45-column mixed feature set (`0.8534`) by `+0.0288`. Because Section 1 pruning already controlled collinearity, Raw `Ridge`/`Lasso` track `OLS` (`0.7562–0.7565`), while in `log1p` space `Lasso` prunes `3/21` weaker terms (`18/21` non-zero).
+2. **Role of `log1p(price_median)` vs. Raw USD:** Training on **`log1p(price_median)` completely eliminates unphysical negative predictions** (`48 -> 0` for Simple OLS, `65 -> 0` for Multiple OLS, **Figure 3.5a**), improves `Simple OLS` (`R²_USD: 0.4827 -> 0.4918`, `MAE: $5,952 -> $5,432`), reduces `MAE_USD` across all multiple linear models (`$4,445 -> $4,243`), and dramatically improves **`DecisionTreeRegressor`** (`R²_USD: 0.8595 -> 0.8765`, `MAE: $2,971 -> $2,807`, `R²_log = 0.9117`). Conversely, for distance-weighted **`KNN Regressor`**, **Raw USD (`R²_USD = 0.8822`)** edges out `log1p` KNN (`0.8455`) in real dollars by avoiding Jensen's inequality back-transformation bias on high-price outliers.
 
 ---
 
 ## 3.8. Concise Multivariate Regression (`(price_median, horsepower_median)`)
 
-Predicting **`price_median`** and **`horsepower_median`** jointly (targets scaled to $[0, 1]$ on Train; both excluded from predictors) confirms the same non-linear advantage (**Table 3.4**): `KNN` leads overall (`R² = 0.7682`) due to strong local pricing accuracy (`R²_price = 0.7988`), while `Decision Tree` achieves the lowest `Scaled MAE` (`0.0268`) and strongest horsepower fit (`R²_hp = 0.7695`).
+Predicting **`price_median`** and **`horsepower_median`** jointly using the exact same clean regression predictor pool (`11` numeric + `2` categorical attributes, targets scaled to $[0, 1]$ on Train, **Table 3.4**) confirms the non-linear advantage: **`Decision Tree`** (`Overall R² = 0.7961`, `Scaled MAE = 0.0242`, `R²_hp = 0.7902`) and **`KNN`** (`Overall R² = 0.7958`, `Scaled MSE = 0.0016`, `R²_price = 0.8172`) perform virtually tied at the top, comfortably outperforming `OLS`, `Ridge`, and `Lasso` (`0.6555–0.6804`).
 
 **Table 3.4: Multivariate Regression Jointly Predicting `(price_median, horsepower_median)`**
 
 | Model | Overall $R^2$ | Scaled MSE | Scaled MAE | $R^2$ (`price_median`) | $R^2$ (`horsepower_median`) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| OLS Linear | 0.6850 | 0.0023 | 0.0329 | 0.6635 | 0.7065 |
-| Ridge (`alpha = 10`) | 0.6767 | 0.0024 | 0.0334 | 0.6622 | 0.6912 |
-| Lasso (`alpha = 0.001`) | 0.6336 | 0.0027 | 0.0344 | 0.6187 | 0.6485 |
-| Decision Tree (`d=10, leaf=15`) | 0.7314 | **0.0019** | **0.0268** | 0.6932 | **0.7695** |
-| **KNN Regressor (`k=15`, L1, dist)** | **0.7682** | **0.0019** | 0.0278 | **0.7988** | 0.7376 |
+| OLS Linear | 0.6804 | 0.0024 | 0.0328 | 0.6889 | 0.6719 |
+| Ridge (`alpha = 10`) | 0.6802 | 0.0025 | 0.0329 | 0.6897 | 0.6706 |
+| Lasso (`alpha = 0.001`) | 0.6555 | 0.0026 | 0.0330 | 0.6564 | 0.6547 |
+| **Decision Tree (`d=10, leaf=15`)** | **0.7961** | **0.0016** | **0.0242** | 0.8020 | **0.7902** |
+| KNN Regressor (`k=15`, L1, dist) | 0.7958 | **0.0016** | 0.0243 | **0.8172** | 0.7744 |
