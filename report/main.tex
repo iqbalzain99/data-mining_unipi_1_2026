@@ -654,7 +654,60 @@ precision, recall, F1, ROC-AUC).
 \emph{(TODO: hyperparameter search results and per-class metrics.)}
 
 \subsection{Na\"ive Bayes}
-\emph{(TODO: Gaussian and/or Categorical Naive Bayes results.)}
+\label{sec:naive-bayes}
+We evaluate Gaussian Na\"ive Bayes (GNB) and Categorical Na\"ive Bayes (CNB) on the shared 70:30 stratified training/test split from Section~\ref{sec:classification} (9,690 training and 4,153 test sellers). For GNB, the 13 continuous numeric features (excluding \texttt{listings\_per\_day}) enter a pipeline that applies \texttt{log1p}, standardisation, and \texttt{GaussianNB}; no one-hot encoded categorical features are used because binary indicators violate the Gaussian assumption. The \texttt{log1p} step reduces positive right-skewness, while standardisation puts the features on comparable variances so that the \texttt{var\_smoothing} term, which is a fraction of the maximum feature variance, acts evenly across them. For CNB, the 13 numeric features are discretised into quantile bins with \texttt{KBinsDiscretizer} and the six categorical features are ordinal-encoded using categories observed in the training set only.
+
+As a baseline, we fit a model that predicts only the most frequent target class (medium). It reaches an accuracy of 0.5473 but only a macro-F1 of 0.2358, a weighted-F1 of 0.3872, and a macro one-vs-rest AUC of 0.5000 (Table~\ref{tab:nb-results}), confirming that the classes are imbalanced and dominated by the medium class. With its default \texttt{var\_smoothing = 1e-9}, GaussianNB reaches an accuracy of 0.4830, a macro-F1 of 0.4150, a weighted-F1 of 0.4777, a balanced accuracy of 0.4232, and a macro one-vs-rest AUC of 0.6043. Recall is 18.1\% for low, 56.7\% for medium, and 52.2\% for high, while precision is 31.1\%, 60.5\%, and 36.7\%, respectively; the minority low class remains the hardest to recover.
+
+Tuning \texttt{var\_smoothing} over \texttt{np.logspace(-12, 0, 13)} inside the scaled pipeline gives a flat CV macro-F1 of 0.4281 $\pm$ 0.0157 for $\varepsilon$ from $10^{-12}$ to $10^{-4}$; the CV argmax is $\varepsilon = 10^{-3}$ with 0.4282, and the tuned model matches the default on test to four decimal places (accuracy 0.4830, macro-F1 0.4150, weighted-F1 0.4777, macro-AUC 0.6043). This is therefore a sensitivity check rather than a tuning gain: only strong smoothing degrades performance (CV macro-F1 0.4231 at $\varepsilon = 10^{-1}$ and 0.3609 at $\varepsilon = 1$), and the earlier collapse at $\varepsilon \le 10^{-14}$ was an artefact of the previous unscaled 49-column design in which the largest-variance feature dominated the smoothing term.
+
+CategoricalNB is selected by CV macro-F1 over the same $10 \times 3$ folds; the CV argmax is $k = 32$ quantile bins (CV macro-F1 0.4222 $\pm$ 0.0118), although the curve is flat over $k = 3$--$32$ (0.4172--0.4222, all within about one standard deviation). At $k = 32$, the test metrics are accuracy 0.4529, macro-F1 0.4063, weighted-F1 0.4548, and macro-AUC 0.6032. The choice of $k = 32$ follows the CV argmax rule rather than a proven advantage; GaussianNB remains slightly better, and the gap is within the CV standard deviation.
+
+Both variants fall below the majority baseline in accuracy (0.4830 and 0.4529 versus 0.5473) but well above it in macro-F1 (0.4150 and 0.4063 versus 0.2358); macro-AUC is nearly identical across variants (0.6043 for GNB and 0.6032 for CNB), suggesting that the ceiling lies in the available feature signal rather than in configuration. The conditional-independence assumption is violated by strongly correlated features (\texttt{n\_listings} vs \texttt{n\_listing\_days}: Pearson 0.839, Spearman 0.956; \texttt{price\_median} vs \texttt{horsepower\_median}: 0.555), the classes are imbalanced, and the ordinal target is treated as nominal, so confusing medium with high is penalised as much as confusing low with high. \texttt{listings\_per\_day} was removed because it is an exact deterministic duplicate of the two raw counts; keeping both raw counts was slightly better in CV than dropping either (0.4281 versus 0.4197 and 0.4184), and \texttt{log1p} on all 13 features was chosen because selective 7/5 and no-log variants scored lower (macro-F1 0.4059/0.4022/0.3985 versus 0.4150).
+
+\begin{table}[H]
+  \centering
+  \caption{Test-set performance of the Na\"ive Bayes variants and of the majority-class baseline (4,153 sellers).}
+  \label{tab:nb-results}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Model & Accuracy & Macro-F1 & Weighted-F1 & Macro-AUC \\
+    \midrule
+    Majority-class baseline & 0.5473 & 0.2358 & 0.3872 & 0.5000 \\
+    GaussianNB (default) & 0.4830 & 0.4150 & 0.4777 & 0.6043 \\
+    GaussianNB (tuned, $\varepsilon=10^{-3}$) & 0.4830 & 0.4150 & 0.4777 & 0.6043 \\
+    CategoricalNB ($k=32$) & 0.4529 & 0.4063 & 0.4548 & 0.6032 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/clf_cm_GaussianNB.png}
+    \caption{GaussianNB confusion matrix}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/clf_roc_GaussianNB.png}
+    \caption{GaussianNB one-vs-rest ROC}
+  \end{subfigure}
+
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/clf_cm_categorical_b32.png}
+    \caption{CategoricalNB ($k=32$) confusion matrix}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/clf_roc_categorical_b32.png}
+    \caption{CategoricalNB ($k=32$) one-vs-rest ROC}
+  \end{subfigure}
+  \caption{Na\"ive Bayes test-set diagnostics: confusion matrices and one-vs-rest ROC curves.}
+  \label{fig:nb-eval}
+\end{figure}
 
 \subsection{Decision Trees}
 \emph{(TODO: tuning, pruning, and the resulting tree.)}
@@ -673,7 +726,7 @@ precision, recall, F1, ROC-AUC).
     Model & Accuracy & Macro-F1 & Macro-AUC \\
     \midrule
     k-NN & & & \\
-    Na\"ive Bayes & & & \\
+    Na\"ive Bayes & 0.4830 & 0.4150 & 0.6043 \\
     Decision Tree & & & \\
     \bottomrule
   \end{tabular}
@@ -682,13 +735,124 @@ precision, recall, F1, ROC-AUC).
 %=====================================================================
 \section{Regression}
 \label{sec:regression}
-\emph{(TODO: describe the regression target and predictors.)}
+We predict the continuous target \texttt{price\_median} using linear models (OLS, Ridge, and Lasso) and non-linear models (decision tree and kNN) on the shared training/test split described in Section~\ref{sec:classification}. Simple regression uses one predictor at a time, multiple regression combines the six selected predictors, and an additional comparison models \texttt{log1p(price\_median)} and reports all metrics back in USD.
 
-\subsection{Univariate regression}
-\emph{(TODO: simple regression per predictor.)}
+\subsection{Simple regression}
+\label{sec:reg-simple}
+The predictors selected from the training set, with their Pearson correlation with \texttt{price\_median}, are \texttt{mileage\_median} ($-0.678$), \texttt{horsepower\_median} ($0.560$), \texttt{width\_median} ($0.474$), \texttt{n\_listing\_days} ($0.409$), \texttt{back\_legroom\_median} ($0.286$), and \texttt{listing\_span\_days} ($0.182$). Because the split is created before predictor selection, all correlations are computed on the 9,690 training rows only; the test set is not used for selection. Candidates are ranked by absolute correlation with the target, and a candidate is discarded if its correlation with an already selected predictor exceeds 0.7; the final six predictors have pairwise $|r| \le 0.7$, keeping the coefficients interpretable. Ridge, Lasso, and non-linear models are evaluated only in the multiple-regression section, where they add information beyond the univariate linear fit.
+
+Table~\ref{tab:reg-candidates} reports the six selected predictors with their training correlation, training $R^2$, 10-fold cross-validation $R^2$, and test $R^2$; \texttt{mileage\_median} is the strongest single predictor (CV $R^2 = 0.464$, test $R^2 = 0.483$), followed by \texttt{horsepower\_median} (0.308, 0.296) and \texttt{width\_median} (0.226, 0.230).
+
+\begin{table}[H]
+  \centering
+  \caption{Predictor candidates selected on the training set: Pearson correlation with \texttt{price\_median}, training $R^2$, 10-fold cross-validation $R^2$ (mean $\pm$ standard deviation), and test $R^2$.}
+  \label{tab:reg-candidates}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Predictor & $r$ & $R^2_{\text{train}}$ & CV $R^2$ & Test $R^2$ \\
+    \midrule
+    \texttt{mileage\_median} & $-0.678$ & 0.460 & 0.464 $\pm$ 0.047 & 0.483 \\
+    \texttt{horsepower\_median} & 0.560 & 0.313 & 0.308 $\pm$ 0.030 & 0.296 \\
+    \texttt{width\_median} & 0.474 & 0.225 & 0.226 $\pm$ 0.026 & 0.230 \\
+    \texttt{n\_listing\_days} & 0.409 & 0.168 & 0.169 $\pm$ 0.028 & 0.181 \\
+    \texttt{back\_legroom\_median} & 0.286 & 0.082 & 0.081 $\pm$ 0.040 & 0.070 \\
+    \texttt{listing\_span\_days} & 0.182 & 0.033 & 0.031 $\pm$ 0.011 & 0.030 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A univariate OLS regression of \texttt{price\_median} on \texttt{mileage\_median} gives $\texttt{price} = 32{,}911 - 0.19 \times \texttt{mileage\_median}$: each additional mile is associated with about 19 cents lower median price, or roughly \$1,900 per 10,000 miles. On the test set the model reaches $R^2 = 0.4827$, MSE $= 101{,}099{,}446$ USD$^2$, RMSE $= 10{,}055$ USD, and MAE $= 5{,}952$ USD, consistent with its 10-fold CV $R^2$ of 0.464 (RMSE 10,620 USD; MAE 6,012 USD). The 95\% prediction interval describes uncertainty for an individual seller rather than the mean trend, and residual diagnostics (Figure~\ref{fig:reg-residuals}) support approximately constant error variance (homoskedasticity).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{figures/reg_grid_predictors.png}
+  \caption{Simple regression of \texttt{price\_median} against the six candidate predictors, with the correlation $r$ and 10-fold CV $R^2$ shown above each panel.}
+  \label{fig:reg-candidates}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/reg_residuals.png}
+  \caption{Residual diagnostics for the univariate linear regression on \texttt{mileage\_median}.}
+  \label{fig:reg-residuals}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Multiple regression}
+\label{sec:reg-multiple}
+Using all six predictors together, we compare OLS, Ridge, and Lasso with tuned decision tree and kNN models (Table~\ref{tab:reg-multiple}). The multiple linear model reaches an adjusted $R^2$ of 0.7031. \texttt{price\_median} is positively associated with \texttt{horsepower\_median} (+130.03 USD per unit) and \texttt{n\_listing\_days} (+7.71 USD per day), and negatively associated with \texttt{mileage\_median} ($-0.18$ USD per mile), \texttt{width\_median} ($-25.13$ USD per unit), \texttt{back\_legroom\_median} ($-1{,}129.27$ USD per unit), and \texttt{listing\_span\_days} ($-0.19$ USD per day); the back-legroom coefficient most plausibly reflects vehicle-size differences rather than a causal effect.
+
+With all six predictors, Ridge ($\alpha = 35.6$) and Lasso ($\alpha = 62.1$) change the test $R^2$ only slightly compared with OLS (0.7037 and 0.7040 versus 0.7035), with MSE decreasing from 57,952,655 to 57,912,923 and 57,856,088 USD$^2$, respectively; the three linear models are practically indistinguishable on this well-conditioned design.
+
+With the same six predictors, the tuned decision tree (\texttt{max\_depth} $= 8$, \texttt{min\_samples\_leaf} $= 5$) reaches $R^2 = 0.8585$, MSE $= 27{,}649{,}230$ USD$^2$, RMSE $= 5{,}258$ USD, and MAE $= 3{,}007$ USD, while kNN (cityblock distance, $k = 12$, distance weighting) is best on all metrics ($R^2 = 0.8651$, MSE $= 26{,}362{,}040$ USD$^2$, RMSE $= 5{,}134$ USD, MAE $= 2{,}878$ USD). kNN captures about 86.5\% of test variance compared with 70.4\% for the linear family, but it stores the training set and provides no coefficients; if interpretation matters more than prediction, the linear model remains preferable.
+
+Because \texttt{price\_median} is positive and strongly right-skewed, we repeat the six-predictor comparison with \texttt{log1p(price\_median)} as the target and back-transform predictions with \texttt{expm1} (clipped at zero), so all metrics are reported in USD. This transformation is motivated by the distribution of prices and multiplicative effects rather than by $R^2$; it raises the linear model's test $R^2$ from 0.7035 to 0.7740 (MSE 57,952,655 $\to$ 44,167,441 USD$^2$; RMSE 7,613 $\to$ 6,646 USD; MAE 4,810 $\to$ 3,927 USD), while the raw-USD decision tree ($R^2 = 0.8585$) and kNN (0.8651) remain slightly better than their \texttt{log1p} counterparts (0.8405 and 0.8580).
+
+\begin{table}[H]
+  \centering
+  \caption{Multiple regression with all six selected predictors (test set, $N = 4{,}153$). MSE is reported in USD$^2$; RMSE and MAE in USD. Hyperparameters are selected by cross-validation.}
+  \label{tab:reg-multiple}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{llrrrr}
+    \toprule
+    Model & Hyperparameters & $R^2$ & MSE (USD$^2$) & RMSE (USD) & MAE (USD) \\
+    \midrule
+    OLS (6 predictors) & --- & 0.7035 & 57,952,655 & 7,613 & 4,810 \\
+    Ridge (6 predictors) & $\alpha = 35.6$ & 0.7037 & 57,912,923 & 7,610 & 4,796 \\
+    Lasso (6 predictors) & $\alpha = 62.1$ & 0.7040 & 57,856,088 & 7,606 & 4,770 \\
+    Decision tree & depth 8, leaf 5, split 2 & 0.8585 & 27,649,230 & 5,258 & 3,007 \\
+    kNN & cityblock, $k = 12$, distance & 0.8651 & 26,362,040 & 5,134 & 2,878 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Comparison of models trained on raw \texttt{price\_median} and on \texttt{log1p(price\_median)}; all test metrics are evaluated on the USD scale after back-transforming predictions.}
+  \label{tab:reg-log1p}
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Model & $R^2_{\log}$ & $R^2$ (USD) & MSE (USD$^2$) & RMSE (USD) & MAE (USD) \\
+    \midrule
+    OLS (6 predictors) & 0.8768 & 0.7740 & 44,167,441 & 6,646 & 3,927 \\
+    Ridge (6 predictors) & 0.8768 & 0.7739 & 44,189,406 & 6,648 & 3,927 \\
+    Lasso (6 predictors) & 0.8768 & 0.7732 & 44,321,837 & 6,657 & 3,926 \\
+    Decision tree & 0.9064 & 0.8405 & 31,170,740 & 5,583 & 2,965 \\
+    kNN & 0.9137 & 0.8580 & 27,760,914 & 5,269 & 2,865 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \subsection{Multivariate regression}
+\label{sec:reg-multivariate}
 \emph{(TODO: multiple and multi-target regression.)}
+
+\subsection{Summary}
+\label{sec:reg-summary}
+Table~\ref{tab:reg-summary} summarises all models: kNN has the best test performance ($R^2 = 0.8651$, MSE $= 26{,}362{,}040$ USD$^2$, RMSE $= 5{,}134$ USD, MAE $= 2{,}878$ USD), followed by the decision tree (0.8585; 27,649,230 USD$^2$; 5,258 USD; 3,007 USD), while the linear models Lasso, Ridge, and OLS are practically tied ($R^2$ 0.7040/0.7037/0.7035; MSE 57,856,088/57,912,923/57,952,655 USD$^2$) and the univariate mileage model is weakest ($R^2 = 0.4827$, MSE $= 101{,}099{,}446$ USD$^2$, RMSE $= 10{,}055$ USD, MAE $= 5{,}952$ USD). Non-linear models trade interpretability for accuracy, while the \texttt{log1p} target improves the linear family substantially without overtaking tree or kNN in raw USD.
+
+\begin{table}[H]
+  \centering
+  \caption{Summary of regression test performance. MSE is reported in USD$^2$; RMSE and MAE in USD.}
+  \label{tab:reg-summary}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Model & $R^2$ & MSE (USD$^2$) & RMSE (USD) & MAE (USD) \\
+    \midrule
+    kNN & 0.8651 & 26,362,040 & 5,134 & 2,878 \\
+    Decision tree & 0.8585 & 27,649,230 & 5,258 & 3,007 \\
+    Lasso (6 predictors) & 0.7040 & 57,856,088 & 7,606 & 4,770 \\
+    Ridge (6 predictors) & 0.7037 & 57,912,923 & 7,610 & 4,796 \\
+    OLS (6 predictors) & 0.7035 & 57,952,655 & 7,613 & 4,810 \\
+    OLS (1 predictor) & 0.4827 & 101,099,446 & 10,055 & 5,952 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 %=====================================================================
 \section{Pattern Mining}
