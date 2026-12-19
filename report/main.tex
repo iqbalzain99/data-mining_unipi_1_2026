@@ -735,11 +735,11 @@ Both variants fall below the majority baseline in accuracy (0.4830 and 0.4529 ve
 %=====================================================================
 \section{Regression}
 \label{sec:regression}
-We predict the continuous target \texttt{price\_median} using linear models (OLS, Ridge, and Lasso) and non-linear models (decision tree and kNN) on the shared training/test split described in Section~\ref{sec:classification}. Simple regression uses one predictor at a time, multiple regression combines the six selected predictors, and an additional comparison models \texttt{log1p(price\_median)} and reports all metrics back in USD.
+We predict the continuous target \texttt{price\_median} with simple (univariate) regression on the shared training/test split described in Section~\ref{sec:classification}. The multiple-regression analysis is reported in Section~\ref{sec:reg-multivariate}.
 
 \subsection{Simple regression}
 \label{sec:reg-simple}
-The predictors selected from the training set, with their Pearson correlation with \texttt{price\_median}, are \texttt{mileage\_median} ($-0.678$), \texttt{horsepower\_median} ($0.560$), \texttt{width\_median} ($0.474$), \texttt{n\_listing\_days} ($0.409$), \texttt{back\_legroom\_median} ($0.286$), and \texttt{listing\_span\_days} ($0.182$). Because the split is created before predictor selection, all correlations are computed on the 9,690 training rows only; the test set is not used for selection. Candidates are ranked by absolute correlation with the target, and a candidate is discarded if its correlation with an already selected predictor exceeds 0.7; the final six predictors have pairwise $|r| \le 0.7$, keeping the coefficients interpretable. Ridge, Lasso, and non-linear models are evaluated only in the multiple-regression section, where they add information beyond the univariate linear fit.
+The predictors selected from the training set, with their Pearson correlation with \texttt{price\_median}, are \texttt{mileage\_median} ($-0.678$), \texttt{horsepower\_median} ($0.560$), \texttt{width\_median} ($0.474$), \texttt{n\_listing\_days} ($0.409$), \texttt{back\_legroom\_median} ($0.286$), and \texttt{listing\_span\_days} ($0.182$). Because the split is created before predictor selection, all correlations are computed on the 9,690 training rows only; the test set is not used for selection. Candidates are ranked by absolute correlation with the target, and a candidate is discarded if its correlation with an already selected predictor exceeds 0.7; the final six predictors have pairwise $|r| \le 0.7$, keeping the coefficients interpretable.
 
 Table~\ref{tab:reg-candidates} reports the six selected predictors with their training correlation, training $R^2$, 10-fold cross-validation $R^2$, and test $R^2$; \texttt{mileage\_median} is the strongest single predictor (CV $R^2 = 0.464$, test $R^2 = 0.483$), followed by \texttt{horsepower\_median} (0.308, 0.296) and \texttt{width\_median} (0.226, 0.230).
 
@@ -780,79 +780,9 @@ A univariate OLS regression of \texttt{price\_median} on \texttt{mileage\_median
 
 \FloatBarrier
 
-\subsection{Multiple regression}
-\label{sec:reg-multiple}
-Using all six predictors together, we compare OLS, Ridge, and Lasso with tuned decision tree and kNN models (Table~\ref{tab:reg-multiple}). The multiple linear model reaches an adjusted $R^2$ of 0.7031. \texttt{price\_median} is positively associated with \texttt{horsepower\_median} (+130.03 USD per unit) and \texttt{n\_listing\_days} (+7.71 USD per day), and negatively associated with \texttt{mileage\_median} ($-0.18$ USD per mile), \texttt{width\_median} ($-25.13$ USD per unit), \texttt{back\_legroom\_median} ($-1{,}129.27$ USD per unit), and \texttt{listing\_span\_days} ($-0.19$ USD per day); the back-legroom coefficient most plausibly reflects vehicle-size differences rather than a causal effect.
-
-With all six predictors, Ridge ($\alpha = 35.6$) and Lasso ($\alpha = 62.1$) change the test $R^2$ only slightly compared with OLS (0.7037 and 0.7040 versus 0.7035), with MSE decreasing from 57,952,655 to 57,912,923 and 57,856,088 USD$^2$, respectively; the three linear models are practically indistinguishable on this well-conditioned design.
-
-With the same six predictors, the tuned decision tree (\texttt{max\_depth} $= 8$, \texttt{min\_samples\_leaf} $= 5$) reaches $R^2 = 0.8585$, MSE $= 27{,}649{,}230$ USD$^2$, RMSE $= 5{,}258$ USD, and MAE $= 3{,}007$ USD, while kNN (cityblock distance, $k = 12$, distance weighting) is best on all metrics ($R^2 = 0.8651$, MSE $= 26{,}362{,}040$ USD$^2$, RMSE $= 5{,}134$ USD, MAE $= 2{,}878$ USD). kNN captures about 86.5\% of test variance compared with 70.4\% for the linear family, but it stores the training set and provides no coefficients; if interpretation matters more than prediction, the linear model remains preferable.
-
-Because \texttt{price\_median} is positive and strongly right-skewed, we repeat the six-predictor comparison with \texttt{log1p(price\_median)} as the target and back-transform predictions with \texttt{expm1} (clipped at zero), so all metrics are reported in USD. This transformation is motivated by the distribution of prices and multiplicative effects rather than by $R^2$; it raises the linear model's test $R^2$ from 0.7035 to 0.7740 (MSE 57,952,655 $\to$ 44,167,441 USD$^2$; RMSE 7,613 $\to$ 6,646 USD; MAE 4,810 $\to$ 3,927 USD), while the raw-USD decision tree ($R^2 = 0.8585$) and kNN (0.8651) remain slightly better than their \texttt{log1p} counterparts (0.8405 and 0.8580).
-
-\begin{table}[H]
-  \centering
-  \caption{Multiple regression with all six selected predictors (test set, $N = 4{,}153$). MSE is reported in USD$^2$; RMSE and MAE in USD. Hyperparameters are selected by cross-validation.}
-  \label{tab:reg-multiple}
-  \footnotesize
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{llrrrr}
-    \toprule
-    Model & Hyperparameters & $R^2$ & MSE (USD$^2$) & RMSE (USD) & MAE (USD) \\
-    \midrule
-    OLS (6 predictors) & --- & 0.7035 & 57,952,655 & 7,613 & 4,810 \\
-    Ridge (6 predictors) & $\alpha = 35.6$ & 0.7037 & 57,912,923 & 7,610 & 4,796 \\
-    Lasso (6 predictors) & $\alpha = 62.1$ & 0.7040 & 57,856,088 & 7,606 & 4,770 \\
-    Decision tree & depth 8, leaf 5, split 2 & 0.8585 & 27,649,230 & 5,258 & 3,007 \\
-    kNN & cityblock, $k = 12$, distance & 0.8651 & 26,362,040 & 5,134 & 2,878 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\begin{table}[H]
-  \centering
-  \caption{Comparison of models trained on raw \texttt{price\_median} and on \texttt{log1p(price\_median)}; all test metrics are evaluated on the USD scale after back-transforming predictions.}
-  \label{tab:reg-log1p}
-  \small
-  \begin{tabular}{lrrrrr}
-    \toprule
-    Model & $R^2_{\log}$ & $R^2$ (USD) & MSE (USD$^2$) & RMSE (USD) & MAE (USD) \\
-    \midrule
-    OLS (6 predictors) & 0.8768 & 0.7740 & 44,167,441 & 6,646 & 3,927 \\
-    Ridge (6 predictors) & 0.8768 & 0.7739 & 44,189,406 & 6,648 & 3,927 \\
-    Lasso (6 predictors) & 0.8768 & 0.7732 & 44,321,837 & 6,657 & 3,926 \\
-    Decision tree & 0.9064 & 0.8405 & 31,170,740 & 5,583 & 2,965 \\
-    kNN & 0.9137 & 0.8580 & 27,760,914 & 5,269 & 2,865 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
 \subsection{Multivariate regression}
 \label{sec:reg-multivariate}
 \emph{(TODO: multiple and multi-target regression.)}
-
-\subsection{Summary}
-\label{sec:reg-summary}
-Table~\ref{tab:reg-summary} summarises all models: kNN has the best test performance ($R^2 = 0.8651$, MSE $= 26{,}362{,}040$ USD$^2$, RMSE $= 5{,}134$ USD, MAE $= 2{,}878$ USD), followed by the decision tree (0.8585; 27,649,230 USD$^2$; 5,258 USD; 3,007 USD), while the linear models Lasso, Ridge, and OLS are practically tied ($R^2$ 0.7040/0.7037/0.7035; MSE 57,856,088/57,912,923/57,952,655 USD$^2$) and the univariate mileage model is weakest ($R^2 = 0.4827$, MSE $= 101{,}099{,}446$ USD$^2$, RMSE $= 10{,}055$ USD, MAE $= 5{,}952$ USD). Non-linear models trade interpretability for accuracy, while the \texttt{log1p} target improves the linear family substantially without overtaking tree or kNN in raw USD.
-
-\begin{table}[H]
-  \centering
-  \caption{Summary of regression test performance. MSE is reported in USD$^2$; RMSE and MAE in USD.}
-  \label{tab:reg-summary}
-  \small
-  \begin{tabular}{lrrrr}
-    \toprule
-    Model & $R^2$ & MSE (USD$^2$) & RMSE (USD) & MAE (USD) \\
-    \midrule
-    kNN & 0.8651 & 26,362,040 & 5,134 & 2,878 \\
-    Decision tree & 0.8585 & 27,649,230 & 5,258 & 3,007 \\
-    Lasso (6 predictors) & 0.7040 & 57,856,088 & 7,606 & 4,770 \\
-    Ridge (6 predictors) & 0.7037 & 57,912,923 & 7,610 & 4,796 \\
-    OLS (6 predictors) & 0.7035 & 57,952,655 & 7,613 & 4,810 \\
-    OLS (1 predictor) & 0.4827 & 101,099,446 & 10,055 & 5,952 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
 
 %=====================================================================
 \section{Pattern Mining}
