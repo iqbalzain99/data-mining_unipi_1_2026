@@ -475,7 +475,7 @@ and zero-inflated values, and the feature selection we performed is already
 justified.
 
 \noindent
-\begin{minipage}[t]{0.62\linewidth}
+\begin{minipage}[t]{0.57\linewidth}
 \vspace{0pt}
 We initially experimented with the elbow method as a diagnostic approach
 (Figure~\ref{fig:kdistance}). The sorted $k$-distance curves show a gradual rise
@@ -486,7 +486,7 @@ $\le 20\%$, and minimum cluster size $\ge 50$. The grid search used
 $\varepsilon \in \{0.090, 0.095, 0.100, 0.105, 0.110\}$ and
 $\text{MinPts} \in \{8,10,12,14,16,18,20,22,24,26,30\}$.
 \end{minipage}\hfill
-\begin{minipage}[t]{0.33\linewidth}
+\begin{minipage}[t]{0.40\linewidth}
 \vspace{0pt}
   \centering
   \includegraphics[width=\linewidth]{figures/docx/fig2_3_kdistance.png}
@@ -566,8 +566,6 @@ used as the primary segmentation.
   \par\vspace{2pt}
   {\footnotesize Values are medians in original units. \texttt{pct\_is\_new} and
   \texttt{adverse\_history\_index} are proportions in $[0,1]$.}
-  {\footnotesize Values are medians in original units. \texttt{pct\_is\_new} and
-  \texttt{pct\_isCab} are proportions in $[0,1]$.}
 \end{table}
 
 \subsection{Hierarchical}
@@ -577,13 +575,6 @@ Agglomerative clustering was applied using Ward, group-average, maximum, and
 minimum linkages with Euclidean distances on both the 22 features and the seven
 selected features (Section~\ref{sec:centroid}). We used $k=4$, the selected
 K-Means partition, for the linkage comparison.
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.90\linewidth]{figures/docx/fig2_4_dendrograms.png}
-  \caption{Dendrograms of the feature-selected dataset.}
-  \label{fig:dendrograms}
-\end{figure}
 
 Table~\ref{tab:hierarchical} reports the hierarchical clustering results on the
 feature-selected dataset. Within the selected attributes, Ward
@@ -617,6 +608,13 @@ SSE of 3,465.5, and the lowest CH of 3.6.
     \bottomrule
   \end{tabular}}
 \end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\linewidth]{figures/docx/fig2_4_dendrograms.png}
+  \caption{Dendrograms of the feature-selected dataset.}
+  \label{fig:dendrograms}
+\end{figure}
 
 \subsection{Final discussion}
 \label{sec:clustering-final}
