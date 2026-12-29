@@ -44,7 +44,6 @@
 \titlespacing*{\subsection}{0pt}{1.0ex plus 0.2ex minus 0.1ex}{0.5ex plus 0.1ex}
 \titlespacing*{\subsubsection}{0pt}{0.8ex plus 0.1ex minus 0.1ex}{0.4ex plus 0.1ex}
 
-
 \lstset{
   basicstyle=\ttfamily\small,
   breaklines=true,
@@ -113,7 +112,7 @@
 \label{sec:understanding}
 \subsection{Data semantics}
 \label{sec:semantics}
-The Seller-Level Vehicle Listings dataset contains 13,843 records and 33 features. Each record represents a distinct seller (\texttt{sp\_id}) with information on the seller's vehicle listings. A semantic description table is provided below to get a thorough overview of the dataset.
+The Seller-Level Vehicle Listings dataset contains 13,843 records and 33 features. Each record represents a distinct seller (\texttt{sp\_id}) with information on the seller's vehicle listings. Table~\ref{tab:semantics} provides a semantic description of the dataset variables for a thorough overview.
 \begin{table}[H]
   \centering
   \caption{Semantic description of the dataset variables. The bold row marks the prediction target.}
@@ -217,7 +216,6 @@ n\_listings & 13843.0 & 118.10 & 137.06 & 5.00 & 25.00 & 70.00 & 168.00 & 4959.0
 \subsubsection{Distribution via histograms}
 \label{sec:histograms}
 
-
 Figure~\ref{fig:hist} illustrates the distributions of core attributes covering seller scale, pricing, turnover, and inventory age. Operational scale (\texttt{n\_listings}), pricing (\texttt{price\_median}), and turnover time (\texttt{daysonmarket\_median}) show heavily right-skewed distributions. The majority of sellers list fewer than 500 vehicles and clear inventory within 200 days, whereas the right tail extends to 4,959 listings and 1,987 days.
 
 In addition, the inventory distribution also shows a clear separation between two distinct dealership models: used-car dealers (\texttt{pct\_is\_new} $=0$, high mileage) and new-car dealers (\texttt{pct\_is\_new} $>0$, near-zero mileage). In contrast, \texttt{year\_median} is strongly left-skewed, concentrating mainly in 2013--2020. Besides, among the remaining attributes, \texttt{owner\_count\_median} concentrates mostly at one or two previous owners, while vehicle specifications (\texttt{height\_median}, \texttt{length\_median}, \texttt{front\_legroom\_median}, \texttt{fuel\_tank\_volume\_median}) form high-kurtosis peaks around standard passenger-vehicle dimensions.
@@ -231,6 +229,9 @@ In addition, the inventory distribution also shows a clear separation between tw
 
 \subsubsection{Distribution of categorical features}
 \label{sec:categorical}
+
+The pie charts (Figure~\ref{fig:pie}) show that the target \texttt{seller\_rating\_class} is moderately imbalanced, led by \textit{medium} (54.7\%), followed by \textit{high} (26.6\%) and \textit{low} (18.6\%). In contrast, \texttt{franchise\_status} and \texttt{new\_used\_profile} are evenly split between their values.
+
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.80\linewidth]{figures/docx/fig_1_2_pie.png}
@@ -238,7 +239,7 @@ In addition, the inventory distribution also shows a clear separation between tw
   \label{fig:pie}
 \end{figure}
 
-The pie charts (Figure~\ref{fig:pie}) show that the target \texttt{seller\_rating\_class} is moderately imbalanced, led by \textit{medium} (54.7\%), followed by \textit{high} (26.6\%) and \textit{low} (18.6\%). In contrast, \texttt{franchise\_status} and \texttt{new\_used\_profile} are evenly split between their values.
+Among the higher-cardinality features, the bar charts (Figure~\ref{fig:bar}) illustrate that automatic (\texttt{a}) dominates the \texttt{dominant\_transmission} category, while \texttt{dominant\_fuel\_type} is concentrated in \textit{gasoline}. In addition, \texttt{dominant\_listing\_color} is led by neutral colors (white, black, silver, gray), alongside a substantial \textit{unknown} group (10.91\%), while \texttt{dominant\_wheel\_system} is predominantly missing (75.98\%). Lastly, SUVs cover a large proportion (64.44\%) of \texttt{dominant\_body\_type}, followed by sedans (21.99\%) and pickup trucks (10.29\%), leaving all other body types below 5\% in total.
 
 \begin{figure}[H]
   \centering
@@ -246,8 +247,6 @@ The pie charts (Figure~\ref{fig:pie}) show that the target \texttt{seller\_ratin
   \caption{Distributions of the higher-cardinality categorical variables.}
   \label{fig:bar}
 \end{figure}
-
-Among the higher-cardinality features, the bar charts (Figure~\ref{fig:bar}) illustrate that automatic (\texttt{a}) dominates the \texttt{dominant\_transmission} category, while \texttt{dominant\_fuel\_type} is concentrated in \textit{gasoline}. In addition, \texttt{dominant\_listing\_color} is led by neutral colors (white, black, silver, gray), alongside a substantial \textit{unknown} group (10.91\%), while \texttt{dominant\_wheel\_system} is predominantly missing (75.98\%). Lastly, SUVs cover a large proportion (64.44\%) of \texttt{dominant\_body\_type}, followed by sedans (21.99\%) and pickup trucks (10.29\%), leaving all other body types below 5\% in total.
 
 \subsection{Assessment of data quality}
 \label{sec:quality}
@@ -394,6 +393,15 @@ We applied K-Means to all 13,843 sellers using the seven selected features from
 the Min--Max scaled dataset (Section~\ref{sec:transformation}). We tested
 $k = 2$--$8$ with SSE and Silhouette on the full dataset.
 
+Table~\ref{tab:kmeans} shows that the feature-selected dataset improves the
+Silhouette score substantially across all $k$ values. Figure~\ref{fig:kmeans}
+shows that the largest SSE reduction occurs between $k=2$ and $k=3$
+(1,244.6 to 880.7), followed by smaller improvements at $k=4$ (755.2) and
+$k=5$ (666.9). The Silhouette score decreases from 0.578 at $k=2$ to 0.471,
+0.399, and 0.348 at $k=3,4,5$. We therefore retain four groups for a more
+balanced cluster compactness, rather than treating $k=4$ as the
+maximum-Silhouette solution.
+
 \begin{table}[H]
   \centering
   \caption{K-Means results on the full and feature-selected datasets.}
@@ -413,15 +421,6 @@ $k = 2$--$8$ with SSE and Silhouette on the full dataset.
     \bottomrule
   \end{tabular}}
 \end{table}
-
-Table~\ref{tab:kmeans} shows that the feature-selected dataset improves the
-Silhouette score substantially across all $k$ values. Figure~\ref{fig:kmeans}
-shows that the largest SSE reduction occurs between $k=2$ and $k=3$
-(1,244.6 to 880.7), followed by smaller improvements at $k=4$ (755.2) and
-$k=5$ (666.9). The Silhouette score decreases from 0.578 at $k=2$ to 0.471,
-0.399, and 0.348 at $k=3,4,5$. We therefore retain four groups for a more
-balanced cluster compactness, rather than treating $k=4$ as the
-maximum-Silhouette solution.
 
 \begin{figure}[H]
   \centering
@@ -596,7 +595,6 @@ SSE of 3,465.5, and the lowest CH of 3.6.
   \caption{Hierarchical clustering on the feature-selected dataset ($k=4$).}
   \label{tab:hierarchical}
   \footnotesize
-  \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrrrrr}
     \toprule
     Linkage & Cluster sizes & Silhouette & SSE & DBI & CH \\
@@ -606,7 +604,7 @@ SSE of 3,465.5, and the lowest CH of 3.6.
     Max & [8{,}813; 3{,}906; 1{,}034; 90] & 0.422 & 1,011.4 & 0.926 & 11,205.7 \\
     Min & [13{,}840; 1; 1; 1] & 0.275 & 3,465.5 & 0.514 & 3.6 \\
     \bottomrule
-  \end{tabular}}
+  \end{tabular}
 \end{table}
 
 \begin{figure}[H]
@@ -668,6 +666,8 @@ Firstly, we compared four pre-processing setups to choose the one with the highe
 
 A grid search was then executed to find the best hyperparameters in the range of $\{15, 25, 35, 51, 71, 99\}$ neighbors. The best configuration identified was $k = 15$, weights = distance, metric = euclidean.
 
+KNN reaches 0.5442 accuracy, 0.3869 Macro-F1, 0.4895 Weighted-F1, and 0.6153 Macro-AUC (Table~\ref{tab:knn-results}). The gap between Weighted-F1 and Macro-F1 shows that KNN still relies heavily on the majority medium class (0.8289 recall, 0.6810 F1), while missing many low (0.0853 recall, 0.1371 F1) and high (0.2803 recall, 0.3425 F1) sellers due to majority voting in dense neighborhoods.
+
 \begin{table}[H]
   \centering
   \caption{KNN test performance on \texttt{seller\_rating\_class} ($N = 4{,}153$).}
@@ -687,21 +687,19 @@ A grid search was then executed to find the best hyperparameters in the range of
   \end{tabular}
 \end{table}
 
+The confusion matrix and ROC curves (Figure~\ref{fig:knn-eval}) show a clear imbalance across classes:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{medium class}: KNN correctly identifies 1,884 sellers (recall $= 83\%$, F1 $= 0.6810$) because medium sellers account for half of the training data.
+  \item \textbf{low class}: Only 66 sellers are correctly predicted (recall $= 8.5\%$, F1 $= 0.1371$), while 611 sellers are placed into the medium class and 97 sellers into the high class.
+  \item \textbf{high class}: 310 sellers are correctly captured (recall $= 28\%$, F1 $= 0.3425$), while 765 sellers are misidentified as medium class. However, the ROC curve shows that the high class is the easiest class to recognize among the rest (AUC $= 0.6591$ compared to 0.5967 for low and 0.5899 for medium).
+\end{itemize}
+
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/docx/fig3_1_knn_eval.png}
   \caption{KNN confusion matrix and one-vs-rest ROC curves.}
   \label{fig:knn-eval}
 \end{figure}
-
-KNN reaches 0.5442 accuracy, 0.3869 Macro-F1, 0.4895 Weighted-F1, and 0.6153 Macro-AUC (Table~\ref{tab:knn-results}). The gap between Weighted-F1 and Macro-F1 shows that KNN still relies heavily on the majority medium class (0.8289 recall, 0.6810 F1), while missing many low (0.0853 recall, 0.1371 F1) and high (0.2803 recall, 0.3425 F1) sellers due to majority voting in dense neighborhoods.
-
-The confusion matrix and ROC curves show a clear imbalance across classes:
-\begin{itemize}[leftmargin=*]
-  \item \textbf{medium class}: KNN correctly identifies 1,884 sellers (recall $= 83\%$, F1 $= 0.6810$) because medium sellers account for half of the training data.
-  \item \textbf{low class}: Only 66 sellers are correctly predicted (recall $= 8.5\%$, F1 $= 0.1371$), while 611 sellers are placed into the medium class and 97 sellers into the high class.
-  \item \textbf{high class}: 310 sellers are correctly captured (recall $= 28\%$, F1 $= 0.3425$), while 765 sellers are misidentified as medium class. However, the ROC curve shows that the high class is the easiest class to recognize among the rest (AUC $= 0.6591$ compared to 0.5967 for low and 0.5899 for medium).
-\end{itemize}
 
 In conclusion, KNN captures inventory characteristics pretty well for high- and medium-class dealers but struggles to classify low-class dealers because their inventory profiles are very similar to medium-rated ones.
 
@@ -737,14 +735,14 @@ We then fine-tuned the parameters of GNB with repeated stratified k-fold cross-v
 
 We also evaluated Categorical Na\"ive Bayes (CNB) with KBinsDiscretizer, searching the number of quantile bins over $\{2, 3, 4, 5, 6, 8, 12, 16, 20, 24, 32\}$; the discretizer stays inside the pipeline so bin edges are fitted on each training fold. The best CV score is at 32 bins (CV macro-F1 $0.4222 \pm 0.0118$), although $k = 3$--$32$ are close (0.4172--0.4222). The 32 bins resulted in test accuracy of 0.4529, macro-F1 0.4063, weighted F1 0.4548, and macro-AUC 0.6032. This follows the CV argmax rule rather than a clear advantage over GNB.
 
+On the confusion matrix (Figure~\ref{fig:nb-eval}a), GaussianNB correctly classifies 1,289 of 2,273 medium sellers (56.7\%) and 577 of 1,106 high sellers (52.2\%), while 760 medium sellers (33.4\%) are shifted into high and 443 high sellers (40.1\%) into medium. For the smallest class (low), only 140 of 774 sellers (18.1\%) are correctly identified, with 400 (51.7\%) assigned to medium and 234 (30.2\%) to high. The ROC curves (Figure~\ref{fig:nb-eval}b) show that high is the easiest class to separate from the rest (AUC $=0.634$), whereas low (0.590) and medium (0.588) remain close to the random baseline, giving a macro-average AUC of 0.604. CategoricalNB ($k = 32$) shows the same ranking pattern (AUC: high $=0.635$, low $=0.598$, medium $=0.577$), trading lower medium recall (47.7\%) for slightly higher low recall (21.8\%) and high recall (56.8\%).
+
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.92\linewidth]{figures/docx/fig3_2_nb_eval.png}
   \caption{GaussianNB confusion matrix and one-vs-rest ROC curves.}
   \label{fig:nb-eval}
 \end{figure}
-
-On the confusion matrix (Figure~\ref{fig:nb-eval}a), GaussianNB correctly classifies 1,289 of 2,273 medium sellers (56.7\%) and 577 of 1,106 high sellers (52.2\%), while 760 medium sellers (33.4\%) are shifted into high and 443 high sellers (40.1\%) into medium. For the smallest class (low), only 140 of 774 sellers (18.1\%) are correctly identified, with 400 (51.7\%) assigned to medium and 234 (30.2\%) to high. The ROC curves (Figure~\ref{fig:nb-eval}b) show that high is the easiest class to separate from the rest (AUC $=0.634$), whereas low (0.590) and medium (0.588) remain close to the random baseline, giving a macro-average AUC of 0.604. CategoricalNB ($k = 32$) shows the same ranking pattern (AUC: high $=0.635$, low $=0.598$, medium $=0.577$), trading lower medium recall (47.7\%) for slightly higher low recall (21.8\%) and high recall (56.8\%).
 
 Overall, Na\"ive Bayes performs poorly on the rating class. Both variants have lower accuracy than the majority-class baseline (0.4830 and 0.4529 vs 0.5473), but much higher macro-F1 (0.4150 and 0.4063 vs 0.2358); macro-AUC is also nearly unchanged across variants (0.6043 and 0.6032), so the limitation seems to be in the available features rather than the model configuration. The main issues can be caused by: (1) correlated features violating the conditional independence assumption of Na\"ive Bayes; (2) the classes being imbalanced; and (3) the ordinal target being treated as nominal, so the difference between medium and high is treated the same as the difference between low and high. \texttt{listings\_per\_day} was removed because it is an exact ratio of the two raw counts, and log1p on all 13 features performed better than the selective 7/5 or no-log variants (macro-F1 0.4059/0.4022/0.3985 vs 0.4150).
 
@@ -782,6 +780,8 @@ Giving each rating equal importance changes the ranking. The balanced, post-prun
 
 We favor the balanced tree for interpreting how seller profiles differ across ratings. Categorical Na\"ive Bayes has higher accuracy than the balanced tree (45.29\% vs. 42.76\%), but its macro-F1 is lower (0.4063 vs. 0.4199).
 
+Across all metrics in Table~\ref{tab:clf-summary}, no single classifier dominates every criterion: the balanced, post-pruned Decision Tree is best on Macro-F1 (0.4199), Macro-R (0.4670), Macro-AUC (0.6295), and interpretability, whereas GaussianNB provides a more balanced trade-off between accuracy (0.4830) and Macro-F1 (0.4150), and KNN attains the highest Weighted-F1 (0.4895) mainly through its high recall on the majority medium class.
+
 \begin{table}[H]
   \centering
   \caption{Summary of test-set classification performance on \texttt{seller\_rating\_class} ($N = 4{,}153$).}
@@ -802,14 +802,14 @@ We favor the balanced tree for interpreting how seller profiles differ across ra
   \end{tabular}
 \end{table}
 
-Across all metrics in Table~\ref{tab:clf-summary}, no single classifier dominates every criterion: the balanced, post-pruned Decision Tree is best on Macro-F1 (0.4199), Macro-R (0.4670), Macro-AUC (0.6295), and interpretability, whereas GaussianNB provides a more balanced trade-off between accuracy (0.4830) and Macro-F1 (0.4150), and KNN attains the highest Weighted-F1 (0.4895) mainly through its high recall on the majority medium class.
-
 \subsection{Secondary Target}
 \label{sec:secondary-target}
 
 As an extra analysis, we evaluate the same four classifiers from Sections~\ref{sec:knn}--\ref{sec:decision-trees} on the binary target \texttt{franchise\_status} (franchise 50.6\% vs. independent 49.4\%), excluding \texttt{franchise\_status} and \texttt{new\_used\_profile} from the predictors (leaving 14 numerical and 4 categorical features) on a stratified 70/30 split ($N_{\text{test}} = 4{,}153$). Using 5-fold stratified CV on the training set, the selected settings are a Gini Decision Tree (\texttt{max\_depth} $= 10$, \texttt{min\_samples\_leaf} $= 20$), a Manhattan distance-weighted KNN ($k = 25$), GaussianNB (log1p and standardization on the 14 numerical features), and CategoricalNB (5 quantile bins, $\alpha = 1.0$).
 
 The same inventory data distinguish franchise status much more clearly. The decision tree correctly classifies 95.26\% of sellers on this second target, with the share of new vehicles accounting for 90.8\% of its feature importance.
+
+Table~\ref{tab:secondary-target} and Figure~\ref{fig:secondary-target} show the test-set results for all four models. Every model reaches at least 0.9203 accuracy and 0.9815 ROC-AUC. Decision Tree has the highest accuracy (0.9526), recall (0.9429), and F1-score (0.9526); KNN has the highest ROC-AUC (0.9904); and GaussianNB has the highest precision (0.9819). In the cumulative gains curve (Figure~\ref{fig:secondary-target}b), selecting the top 50\% of sellers ranked by predicted probability captures about 95\% of franchise sellers with Decision Tree and KNN, compared with 50\% under random selection. After \texttt{pct\_is\_new} (90.8\%), the next splits in the Decision Tree use \texttt{owner\_count\_median} (2.9\%), \texttt{width\_median} (1.7\%), and \texttt{price\_median} (1.5\%). Compared with \texttt{seller\_rating\_class}, \texttt{franchise\_status} is closely tied to these inventory variables in the dataset.
 
 \begin{table}[H]
   \centering
@@ -827,8 +827,6 @@ The same inventory data distinguish franchise status much more clearly. The deci
     \bottomrule
   \end{tabular}
 \end{table}
-
-Table~\ref{tab:secondary-target} and Figure~\ref{fig:secondary-target} show the test-set results for all four models. Every model reaches at least 0.9203 accuracy and 0.9815 ROC-AUC. Decision Tree has the highest accuracy (0.9526), recall (0.9429), and F1-score (0.9526); KNN has the highest ROC-AUC (0.9904); and GaussianNB has the highest precision (0.9819). In the cumulative gains curve (Figure~\ref{fig:secondary-target}b), selecting the top 50\% of sellers ranked by predicted probability captures about 95\% of franchise sellers with Decision Tree and KNN, compared with 50\% under random selection. After \texttt{pct\_is\_new} (90.8\%), the next splits in the Decision Tree use \texttt{owner\_count\_median} (2.9\%), \texttt{width\_median} (1.7\%), and \texttt{price\_median} (1.5\%). Compared with \texttt{seller\_rating\_class}, \texttt{franchise\_status} is closely tied to these inventory variables in the dataset.
 
 \begin{figure}[H]
   \centering
@@ -852,6 +850,8 @@ The candidates are ranked by absolute correlation value with the target. A candi
 
 We performed the analysis using the visualized result and the $R^2$ score with 10-fold cross-validation on the training set, and used the test set only once for the final evaluation.
 
+Test $R^2$ in Table~\ref{tab:reg-candidates} is reported for post-hoc evaluation only.
+
 \begin{table}[H]
   \centering
   \caption{Predictor candidates selected on the training set: Pearson correlation with \texttt{price\_median}, training $R^2$, 10-fold CV $R^2$ (mean $\pm$ SD), and test $R^2$.}
@@ -871,8 +871,6 @@ We performed the analysis using the visualized result and the $R^2$ score with 1
   \end{tabular}
 \end{table}
 
-Test $R^2$ in Table~\ref{tab:reg-candidates} is reported for post-hoc evaluation only.
-
 A univariate linear regression with \texttt{mileage\_median} as a predictor gives $\texttt{price} = 32{,}911 - 0.19 \times \texttt{mileage\_median}$. The $-0.19$ means one extra mile lowers the median price by about 19 cents, so 10,000 miles lower it by roughly \$1,900. From Table~\ref{tab:reg-candidates}, we can see that the model explains 46\% of the variance of the target within the training folds in cross-validation (CV $R^2 = 0.464$, RMSE = 10,620, MAE = 6,012), and the results on the test set are $R^2 = 0.483$, MSE = 101,099,446 USD$^2$, RMSE = 10,055, MAE = 5,952. Figure~\ref{fig:reg-candidates} plots the six candidates, with $r$ and CV $R^2$ above each panel. The regularized and non-linear methods are evaluated in the multiple regression section.
 
 \begin{figure}[H]
@@ -886,6 +884,15 @@ A univariate linear regression with \texttt{mileage\_median} as a predictor give
 \label{sec:reg-multivariate}
 
 In this section we use 14 predictors from the correlation analysis in Section~\ref{sec:semantics} (12 numerical features: \texttt{mileage\_median}, \texttt{horsepower\_median}, \texttt{pct\_is\_new}, \texttt{width\_median}, \texttt{n\_listing\_days}, \texttt{back\_legroom\_median}, \texttt{listing\_span\_days}, \texttt{savings\_amount\_median}, \texttt{daysonmarket\_median}, \texttt{city\_fuel\_economy\_median}, \texttt{adverse\_history\_index}, \texttt{owner\_count\_median}; and 2 categorical features: \texttt{franchise\_status}, \texttt{dominant\_body\_type}). Highly collinear pairs ($|r| > 0.80$, such as \texttt{n\_listings} with \texttt{n\_listing\_days}, \texttt{vehicle\_age\_median} with \texttt{mileage\_median}, and \texttt{fuel\_tank\_volume\_median} with \texttt{length\_median}) and low-signal categorical attributes (\texttt{dominant\_fuel\_type}, \texttt{dominant\_transmission}, \texttt{dominant\_listing\_color}, \texttt{new\_used\_profile}) are excluded, yielding 21 encoded columns after one-hot encoding. For non-linear methods (Decision Tree and KNN), hyperparameter tuning was performed using GridSearchCV.
+
+\noindent\footnotesize Best parameters: Ridge \texttt{\{'alpha': 0.658\}}, Lasso \texttt{\{'alpha': 1.0\}}, Decision Tree \texttt{\{'max\_depth': 8, 'min\_samples\_leaf': 5, 'min\_samples\_split': 10\}}, KNN \texttt{\{'metric': 'manhattan', 'n\_neighbors': 5, 'weights': 'distance'\}}.\normalsize
+
+Table~\ref{tab:reg-multiple} reports the following results:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Linear Models (Linear, Ridge, Lasso)}: Ridge and Lasso performed similarly to Linear because severe collinearity was already removed during feature selection. In addition, using 14 predictors improves $R^2$ drastically over simple regression (0.483 to 0.756).
+  \item \textbf{Decision Trees}: The model reaches $R^2 = 0.8595$, MSE $= 27.45 \times 10^6$, and MAE $= \$2{,}971$, yielding a lower squared error by over 42\% compared to linear methods.
+  \item \textbf{KNN}: Achieved the best overall performance ($R^2 = 0.8822$, MSE $= 23.02 \times 10^6$, MAE $= \$2{,}798$), showing that similar dealer inventories have distinct local pricing patterns.
+\end{itemize}
 
 \begin{table}[H]
   \centering
@@ -904,15 +911,6 @@ In this section we use 14 predictors from the correlation analysis in Section~\r
     \bottomrule
   \end{tabular}
 \end{table}
-
-\noindent\footnotesize Best parameters: Ridge \texttt{\{'alpha': 0.658\}}, Lasso \texttt{\{'alpha': 1.0\}}, Decision Tree \texttt{\{'max\_depth': 8, 'min\_samples\_leaf': 5, 'min\_samples\_split': 10\}}, KNN \texttt{\{'metric': 'manhattan', 'n\_neighbors': 5, 'weights': 'distance'\}}.\normalsize
-
-Table~\ref{tab:reg-multiple} reports the following results:
-\begin{itemize}[leftmargin=*]
-  \item \textbf{Linear Models (Linear, Ridge, Lasso)}: Ridge and Lasso performed similarly to Linear because severe collinearity was already removed during feature selection. In addition, using 14 predictors improves $R^2$ drastically over simple regression (0.483 to 0.756).
-  \item \textbf{Decision Trees}: The model reaches $R^2 = 0.8595$, MSE $= 27.45 \times 10^6$, and MAE $= \$2{,}971$, yielding a lower squared error by over 42\% compared to linear methods.
-  \item \textbf{KNN}: Achieved the best overall performance ($R^2 = 0.8822$, MSE $= 23.02 \times 10^6$, MAE $= \$2{,}798$), showing that similar dealer inventories have distinct local pricing patterns.
-\end{itemize}
 
 Overall, KNN is the strongest predictor, whereas Linear Regression and Decision Tree offer fairly transparent, interpretable results.
 
@@ -959,14 +957,14 @@ We combine domain intervals with quartiles/tertiles (Table~\ref{tab:discretizati
 
 We ran both Apriori and FP-Growth across \texttt{min\_sup} of $\{5\%, 8\%, 10\%, 15\%, 20\%, 25\%, 30\%, 40\%, 50\%\}$, verifying 100\% identical frequent itemsets at \texttt{min\_sup} of $\{25\%, 20\%, 15\%\}$.
 
+Lowering the \texttt{min\_sup} from 50\% to 5\% exhibits an exponential growth in frequent itemsets from 5 to 6,075 (Figure~\ref{fig:itemsets}a). It is also noticeable that closed itemsets closely follow frequent itemsets (5,357 and 6,075 at 5\% respectively, identical at $\ge 20\%$), while maximal itemsets are 4--6 times smaller (252 vs. 1,094 at 10\%; 1,035 vs. 6,075 at 5\%), keeping only the longest non-redundant combinations.
+
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/docx/fig5_1_itemsets.png}
   \caption{Frequent, closed, and maximal itemsets.}
   \label{fig:itemsets}
 \end{figure}
-
-Lowering the \texttt{min\_sup} from 50\% to 5\% exhibits an exponential growth in frequent itemsets from 5 to 6,075 (Figure~\ref{fig:itemsets}a). It is also noticeable that closed itemsets closely follow frequent itemsets (5,357 and 6,075 at 5\% respectively, identical at $\ge 20\%$), while maximal itemsets are 4--6 times smaller (252 vs. 1,094 at 10\%; 1,035 vs. 6,075 at 5\%), keeping only the longest non-redundant combinations.
 
 In addition, Figure~\ref{fig:itemsets} shows that raising the minimum length $k \in \{2,3,4\}$ filters out single-item and short associations to focus on multi-attribute patterns. At \texttt{min\_sup} = 50\%, no patterns reach length $k \ge 2$, and at 40\% only 2 patterns have $k \ge 2$ (0 with $k \ge 3$). At 30\%, 15 patterns have $k \ge 2$, only 1 reaches $k \ge 3$, and none reach $k \ge 4$. Four-attribute combinations ($k \ge 4$) first appear at 25\% (1 itemset), increase to 11 at 20\% and 49 at 15\%, reach 328 at 10\% (alongside 1,052 with $k \ge 2$ and 745 with $k \ge 3$), and expand to 3,679 at 5\%.
 
@@ -985,6 +983,8 @@ At 10\% minimum support, raising minimum confidence from 50\% to 70\% reduces th
 
 Among franchise sellers with a median vehicle age of 1--3 years and median mileage of 1,000--35,000 miles, 77.9\% have a new vehicle share of 1--50\%. This share range is 5.47 times as common in this group as in the full dataset. The complete pattern covers 10.5\% of sellers.
 
+Figure~\ref{fig:rule-counts} shows that the average Lift at 10\% support rises from 2.00 at 50\% confidence to 2.32 at 70\%, peaking at 2.41 at 80\% before easing at 90\%--95\% because very high confidence favors frequent consequents. The confidence histogram (Figure~\ref{fig:rule-counts}b) shows a spike near 100\% from attributes that almost always occur together (such as high mileage with zero new-vehicle share), while the lift histogram (Figure~\ref{fig:rule-counts}c) peaks around Lift 2.0 and 3.0. However, confidence alone ignores how common the consequent is: at 10\% support and 50\% confidence, 151 of 2,434 rules (6.2\%) have Lift $\le 1.0$. For example, \texttt{\{adverse=mid(0.05--0.25), dom=slow\}} $\rightarrow$ \texttt{body=suv\_crossover} reaches 62.7\% confidence (11.2\% support) only because SUVs make up 64.4\% of all sellers, yielding Lift $= 0.973$.
+
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/docx/fig5_2_rule_counts.png}
@@ -992,7 +992,7 @@ Among franchise sellers with a median vehicle age of 1--3 years and median milea
   \label{fig:rule-counts}
 \end{figure}
 
-Figure~\ref{fig:rule-counts} shows that the average Lift at 10\% support rises from 2.00 at 50\% confidence to 2.32 at 70\%, peaking at 2.41 at 80\% before easing at 90\%--95\% because very high confidence favors frequent consequents. The confidence histogram (Figure~\ref{fig:rule-counts}b) shows a spike near 100\% from attributes that almost always occur together (such as high mileage with zero new-vehicle share), while the lift histogram (Figure~\ref{fig:rule-counts}c) peaks around Lift 2.0 and 3.0. However, confidence alone ignores how common the consequent is: at 10\% support and 50\% confidence, 151 of 2,434 rules (6.2\%) have Lift $\le 1.0$. For example, \texttt{\{adverse=mid(0.05--0.25), dom=slow\}} $\rightarrow$ \texttt{body=suv\_crossover} reaches 62.7\% confidence (11.2\% support) only because SUVs make up 64.4\% of all sellers, yielding Lift $= 0.973$.
+Table~\ref{tab:selected-rules} illustrates representative rules alongside the rating patterns. Sellers with high mileage, low horsepower, and zero new-vehicle share strongly cluster in the lowest price quartile (\texttt{price=budget}, conf $= 0.941$, Lift $= 3.76$). Consistent with the Section~\ref{sec:decision-trees} Decision Tree, high ratings associate with small-scale sellers with longer days on market (Lift $= 1.63$), whereas low ratings appear more often among large-scale franchise sellers in the \texttt{mid\_low} price quartile (Lift $= 2.28$).
 
 \begin{table}[H]
   \centering
@@ -1013,8 +1013,6 @@ Figure~\ref{fig:rule-counts} shows that the average Lift at 10\% support rises f
     \bottomrule
   \end{tabularx}
 \end{table}
-
-Table~\ref{tab:selected-rules} illustrates representative rules alongside the rating patterns. Sellers with high mileage, low horsepower, and zero new-vehicle share strongly cluster in the lowest price quartile (\texttt{price=budget}, conf $= 0.941$, Lift $= 3.76$). Consistent with the Section~\ref{sec:decision-trees} Decision Tree, high ratings associate with small-scale sellers with longer days on market (Lift $= 1.63$), whereas low ratings appear more often among large-scale franchise sellers in the \texttt{mid\_low} price quartile (Lift $= 2.28$).
 
 \subsection{Exploiting the Extracted Rules}
 \label{sec:rule-exploitation}
