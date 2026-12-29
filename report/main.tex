@@ -513,10 +513,10 @@ Davies--Bouldin scores.
     \toprule
     $\varepsilon$ & MinPts & Clusters & Noise & Silhouette & DBI & CH & Sizes \\
     \midrule
-    0.100 & 22 & 3 & 17.73\% & 0.559 & 0.505 & 14,500 & [8{,}484; 2{,}830; 75] \\
-    0.105 & 26 & 3 & 16.06\% & 0.555 & 0.511 & 14,576 & [8{,}604; 2{,}942; 74] \\
-    0.110 & 30 & 3 & 14.61\% & 0.549 & 0.512 & 14,673 & [8{,}700; 3{,}049; 72] \\
-    0.100 & 20 & 3 & 16.43\% & 0.546 & 0.511 & 14,576 & [8{,}568; 2{,}926; 75] \\
+    0.100 & 22 & 3 & 17.73\% & 0.554 & 0.505 & 14,500 & [8{,}484; 2{,}830; 75] \\
+    0.105 & 26 & 3 & 16.06\% & 0.549 & 0.511 & 14,576 & [8{,}604; 2{,}942; 74] \\
+    0.110 & 30 & 3 & 14.61\% & 0.546 & 0.512 & 14,673 & [8{,}700; 3{,}049; 72] \\
+    0.100 & 20 & 3 & 16.43\% & 0.550 & 0.511 & 14,576 & [8{,}568; 2{,}926; 75] \\
     \bottomrule
   \end{tabular}}
 \end{table}
@@ -530,7 +530,7 @@ $\varepsilon=0.110$, MinPts $=30$ combination (14.61\%), it still satisfies the
 constraint. We therefore select MinPts $=22$ as our working MinPts.
 
 At $\varepsilon=0.100$ and MinPts $=22$, the clusters have sizes of
-[8,484; 2,830; 75], a noise share of 17.73\%, a clean Silhouette of 0.559, a
+[8,484; 2,830; 75], a noise share of 17.73\%, a clean Silhouette of 0.554, a
 Davies--Bouldin score of 0.505, and a Calinski--Harabasz index of 14,500. We
 choose the three-cluster solution because it is more interpretable: it isolates
 the cab-heavy niche while preserving the two main segments, used-car core and
@@ -628,10 +628,10 @@ four groups contain only 38 and 9 sellers, making it less useful for a meaningfu
 four-group description.
 
 Although two clusters provide clearer separation, four offer more detailed
-seller profiles. DBSCAN ($\varepsilon=0.100$, MinPts $=22$, Silhouette $=0.559$)
+seller profiles. DBSCAN ($\varepsilon=0.100$, MinPts $=22$, Silhouette $=0.554$)
 identifies three groups and leaves 17.7\% of sellers unassigned. Additionally,
 HDBSCAN (\texttt{min\_cluster\_size} $=100$, \texttt{min\_samples} $=20$)
-separates three groups with Silhouette $=0.519$ while leaving 28.6\% of dealers
+separates three groups with Silhouette $=0.521$ while leaving 28.6\% of dealers
 unassigned. These methods complement the full-coverage partitions by locating
 dense regions, but noise cannot automatically be interpreted as a specialist
 seller category. Overall, the clusters distinguish sellers with larger,
@@ -1057,7 +1057,7 @@ For engine displacement, we withheld 2,090 known values to simulate missing data
 
 Using the provided car-seller dataset (13,843 records and 29 attributes), we implemented a data mining pipeline for data preparation, clustering, classification, regression, and pattern mining. We also added three features to support the analysis: \texttt{listings\_per\_day}, \texttt{annual\_mileage}, and \texttt{adverse\_history\_index}.
 
-In the clustering analysis, selecting seven attributes considerably improved clustering quality. Ward ($k=4$, Silhouette $=0.442$) was preferred as the main clustering model for its better separation, even though K-Means has slightly lower SSE (755.2 vs.\ 794.4) and more balanced cluster sizes. DBSCAN (Silhouette $=0.559$) and HDBSCAN (Silhouette $=0.519$) separate three groups and leave 17.7\% and 28.6\% of sellers unassigned, respectively, as noise. These models locate dense regions in the data but are unsuitable for full-coverage partitions. The main cluster profiles are large, high-priced sellers with new vehicles; older, high-mileage, low-price sellers; and a smaller group with former cab vehicles.
+In the clustering analysis, selecting seven attributes considerably improved clustering quality. Ward ($k=4$, Silhouette $=0.442$) was preferred as the main clustering model for its better separation, even though K-Means has slightly lower SSE (755.2 vs.\ 794.4) and more balanced cluster sizes. DBSCAN (Silhouette $=0.554$) and HDBSCAN (Silhouette $=0.521$) separate three groups and leave 17.7\% and 28.6\% of sellers unassigned, respectively, as noise. These models locate dense regions in the data but are unsuitable for full-coverage partitions. The main cluster profiles are large, high-priced sellers with new vehicles; older, high-mileage, low-price sellers; and a smaller group with former cab vehicles.
 
 In the classification task, the trained models have difficulty predicting \texttt{seller\_rating\_class}: the majority-class baseline already reaches 54.7\% accuracy with a poor Macro-F1 score of 0.2358, and the best Macro-F1 is only 0.4199 (balanced, post-pruned Decision Tree); KNN achieves the highest Weighted-F1 score of 0.4895 due to strong recall on the majority medium class. The trade-off is clear: models that maximize accuracy rely on the majority class and have low Macro-F1, whereas the best Macro-F1 comes at lower accuracy. Therefore, we favor the balanced tree for interpreting the target. In the secondary target experiment (Section~\ref{sec:secondary-target}), the models predict \texttt{franchise\_status} much better, with accuracy $\ge 0.9203$ (Decision Tree accuracy 0.9526; KNN AUC 0.9904).
 
